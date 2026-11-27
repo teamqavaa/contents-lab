@@ -10,6 +10,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Career tracks · Ignite',
+  description:
+    'Follow step-by-step learning paths built around real careers. Filter by duration, difficulty and topic to plan your progress.',
 };
 
 type Props = { searchParams: Promise<{ q?: string; category?: string }> };
