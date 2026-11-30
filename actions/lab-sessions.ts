@@ -216,9 +216,12 @@ export type GetLabsResult =
   | { ok: true; labs: Lab[] }
   | { ok: false; message: string }
 
-export async function getLabs(): Promise<GetLabsResult> {
+/** `timeoutMs` : au-delà, échec (la page s'affiche sans attendre une API lente). */
+export async function getLabs(timeoutMs?: number): Promise<GetLabsResult> {
   try {
-    const res = await publicFetch(`/api/labs/`)
+    const res = await publicFetch(`/api/labs/`, {
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    })
     if (!res.ok) {
       return { ok: false, message: `Lab list failed (status ${res.status})` }
     }
