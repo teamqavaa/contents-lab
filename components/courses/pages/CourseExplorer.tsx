@@ -4,8 +4,11 @@ import { useState, useMemo, useEffect } from 'react';
 import CourseCard, { CourseItem } from './CourseCard';
 import FilterSidebar, { FilterState } from './FilterSidebar';
 import { getPopularCourses } from '@/actions/courses';
+import { useFavorites } from '@/lib/useFavorites';
 
 export default function CourseExplorer() {
+  // Favoris enregistrés dans le navigateur (conservés après rechargement)
+  const { isFavorite, toggleFavorite } = useFavorites();
   const [activeTab, setActiveTab] = useState<'Discover' | 'All courses' | 'Favorites' | 'In progress'>('Discover');
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -41,7 +44,6 @@ export default function CourseExplorer() {
           image: item.image || item.thumbnail || '/images/default-course.jpg',
           price: item.price ?? 0,
           originalPrice: item.originalPrice,
-          isFavorite: false,
           isInProgress: false,
         }));
 
@@ -56,18 +58,11 @@ export default function CourseExplorer() {
     fetchCourses();
   }, []);
 
-  // Toggle Favoris
-  const handleToggleFavorite = (id: string) => {
-    setCourses((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, isFavorite: !item.isFavorite } : item))
-    );
-  };
-
   // Logique de filtrage dynamique
   const filteredCourses = useMemo(() => {
     return courses.filter((course) => {
       // 1. Onglets
-      if (activeTab === 'Favorites' && !course.isFavorite) return false;
+      if (activeTab === 'Favorites' && !isFavorite(course.id)) return false;
       if (activeTab === 'In progress' && !course.isInProgress) return false;
 
       // 2. Recherche Textuelle
@@ -96,7 +91,7 @@ export default function CourseExplorer() {
 
       return true;
     });
-  }, [courses, activeTab, filters]);
+  }, [courses, activeTab, filters, isFavorite]);
 
   const resetFilters = () => {
     setFilters({
@@ -148,7 +143,11 @@ export default function CourseExplorer() {
             ) : filteredCourses.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {filteredCourses.map((course) => (
-                  <CourseCard key={course.id} course={course} onToggleFavorite={handleToggleFavorite} />
+                  <CourseCard
+                    key={course.id}
+                    course={{ ...course, isFavorite: isFavorite(course.id) }}
+                    onToggleFavorite={toggleFavorite}
+                  />
                 ))}
               </div>
             ) : (
