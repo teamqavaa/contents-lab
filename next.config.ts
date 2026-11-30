@@ -8,6 +8,18 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '5mb',
     },
   },
+  // URL canonique unique : www.learn2ignite.com → https://learn2ignite.com (308, chemin et query conservés).
+  // Le HTTP → HTTPS est fait en amont par le mappage de domaine Cloud Run.
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.learn2ignite.com' }],
+        destination: 'https://learn2ignite.com/:path*',
+        permanent: true,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
