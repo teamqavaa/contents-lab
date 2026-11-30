@@ -59,7 +59,8 @@ jobs:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.REGION }}
           image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
-          flags: '--port=8080'
+          # min-instances=1 : pas de démarrage à froid (accueil < 5 s) ; cpu-boost : démarrage plus rapide
+          flags: '--port=8080 --min-instances=1 --cpu-boost'
           env_vars: |
             SSO_CLIENT_ID=o22CDMr2DsKgTAtuB437S90eLvB1KgPUbBeRYsYX
             SSO_CLIENT_SECRET=${{ secrets.SSO_CLIENT_SECRET }}

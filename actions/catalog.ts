@@ -75,9 +75,17 @@ export interface CatalogCourse {
   updated_at: string;
 }
 
-async function fetchJson<T>(path: string, headers: Record<string, string> = {}): Promise<T | null> {
+async function fetchJson<T>(
+  path: string,
+  headers: Record<string, string> = {},
+  timeoutMs?: number,
+): Promise<T | null> {
   try {
-    const res = await fetch(`${COURSES_API_URL}${path}`, { headers, cache: 'no-store' });
+    const res = await fetch(`${COURSES_API_URL}${path}`, {
+      headers,
+      cache: 'no-store',
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
     if (!res.ok) {
       console.error(`courses-api ${path} :`, res.status);
       return null;
@@ -89,9 +97,12 @@ async function fetchJson<T>(path: string, headers: Record<string, string> = {}):
   }
 }
 
-/** Cours publiés, du plus récent au plus ancien (requête anonyme : jamais de brouillon). */
-export async function getPublishedCourses(): Promise<CatalogCourse[]> {
-  return (await fetchJson<CatalogCourse[]>('/api/courses/')) ?? [];
+/**
+ * Cours publiés, du plus récent au plus ancien (requête anonyme : jamais de brouillon).
+ * `timeoutMs` : au-delà, liste vide (la page s'affiche sans attendre une API lente).
+ */
+export async function getPublishedCourses(timeoutMs?: number): Promise<CatalogCourse[]> {
+  return (await fetchJson<CatalogCourse[]>('/api/courses/', {}, timeoutMs)) ?? [];
 }
 
 /** Détail public d'un cours publié (modules, leçons), null s'il n'existe pas ou n'est pas publié. */
