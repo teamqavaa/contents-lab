@@ -7,8 +7,8 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "Qavaa Innovation - Learning Platform",
-  description: "Ignite your future with Qavaa Innovation's Learning Platform. Explore courses, track your progress, and unlock your potential.",
+  title: "Qavaa Innovate - Learning Platform",
+  description: "Ignite your future with Qavaa Innovate's Learning Platform. Explore courses, track your progress, and unlock your potential.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
