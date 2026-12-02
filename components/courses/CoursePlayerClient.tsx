@@ -541,14 +541,18 @@ export default function CoursePlayerClient({ course, enrollment }: CoursePlayerC
                           </span>
                         </div>
                       </div>
-                      <a
-                        href={res.file || res.external_url || '#'}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-icon bg-neutral-700 text-neutral-300 hover:bg-indigo-600 hover:text-white"
-                      >
-                        <Download className="w-4 h-4" />
-                      </a>
+                      {/* Pas de lien « # » : sans fichier ni URL, aucun bouton de téléchargement */}
+                      {(res.file || res.external_url) && (
+                        <a
+                          href={res.file || res.external_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Download ${res.title} (opens in a new tab)`}
+                          className="btn btn-icon bg-neutral-700 text-neutral-300 hover:bg-indigo-600 hover:text-white"
+                        >
+                          <Download className="w-4 h-4" />
+                        </a>
+                      )}
                     </div>
                   ))
                 ) : (

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 
 export default function CtaSection() {
   return (
@@ -37,12 +36,16 @@ export default function CtaSection() {
 
             {/* Bouton d'Action */}
             <div className="mt-2">
-              <Link
+              {/* Site externe (billetterie du Tech Fair) : nouvel onglet */}
+              <a
                 href="https://www.ready2ignite.com/#/buyTickets/selectTickets?lang=en"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btn btn-light btn-lg"
               >
                 Sign Up Free
-              </Link>
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
             </div>
 
           </div>
