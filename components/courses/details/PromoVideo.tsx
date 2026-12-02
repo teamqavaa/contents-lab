@@ -2,8 +2,10 @@
 import { PlayCircle, VolumeX } from 'lucide-react';
 
 import type { VideoSource } from '@/lib/video';
+import { safeImageUrl } from '@/lib/media';
 
-export default function PromoVideo({ source, poster, title }: { source: VideoSource | null; poster: string | null; title: string }) {
+export default function PromoVideo({ source, poster: rawPoster, title }: { source: VideoSource | null; poster: string | null; title: string }) {
+  const poster = safeImageUrl(rawPoster);
   return (
     <figure className="overflow-hidden rounded-xl bg-[#1e293b] shadow-lg">
       <div className="relative aspect-video w-full">

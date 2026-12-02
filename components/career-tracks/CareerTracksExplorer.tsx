@@ -7,6 +7,7 @@ import { Info, Layers, Loader2, Route, Search, TrendingUp } from 'lucide-react';
 import { searchCourses } from '@/actions/catalog';
 
 import { capitalize, formatMinutes, plural } from '@/lib/format';
+import { safeImageUrl } from '@/lib/media';
 import { TRACK_TYPES } from '@/lib/curriculum';
 import type { TrackSummary } from './types';
 
@@ -200,9 +201,9 @@ export default function CareerTracksExplorer({
             {filtered.map((track) => (
               <li key={track.id} className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white">
                 <div className="relative h-48 bg-gradient-to-br from-neutral-800 to-neutral-600">
-                  {track.thumbnail && (
+                  {safeImageUrl(track.thumbnail) && (
                     // eslint-disable-next-line @next/next/no-img-element -- miniatures servies par courses-api
-                    <img src={track.thumbnail} alt="" className="h-full w-full object-cover" />
+                    <img src={safeImageUrl(track.thumbnail)!} alt="" className="h-full w-full object-cover" />
                   )}
                   <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-sm font-medium text-neutral-900">
                     {track.category}

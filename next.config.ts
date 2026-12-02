@@ -20,6 +20,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Production : le navigateur charge en HTTPS toute ressource déclarée en http:// (images d'API,
+  // contenu de leçon…) au lieu de la bloquer comme contenu mixte. Pas en dev : la pile locale est en HTTP.
+  async headers() {
+    if (process.env.NODE_ENV !== 'production') return [];
+    return [
+      {
+        source: '/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: 'upgrade-insecure-requests' }],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { safeImageUrl } from '@/lib/media';
 
 export interface CourseItem {
   id: string;
@@ -39,7 +40,7 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
         <div className="relative w-full aspect-[16/10] bg-neutral-900 overflow-hidden">
           <Link href={coursePath} className="block relative w-full h-full">
             <Image
-              src={course.image}
+              src={safeImageUrl(course.image) || '/career.jpg'}
               alt={course.title}
               fill
               className="object-cover group-hover:scale-105 transition-transform duration-300"

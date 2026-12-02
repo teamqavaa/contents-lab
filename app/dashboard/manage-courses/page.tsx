@@ -8,6 +8,7 @@ import CourseActions from '@/components/dashboard/manage/CourseActions';
 import CourseTransfer from '@/components/dashboard/manage/CourseTransfer';
 import StatusBadge from '@/components/dashboard/manage/StatusBadge';
 import { plural, timeAgo } from '@/lib/format';
+import { safeImageUrl } from '@/lib/media';
 import { canManageCourses, isAdmin } from '@/lib/roles';
 
 const FILTERS = [
@@ -105,9 +106,9 @@ export default async function ManageCoursesPage({
             >
               <div className="flex min-w-0 flex-1 items-center gap-4">
                 <div className="h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-[#ece9fd]">
-                  {course.thumbnail && (
+                  {safeImageUrl(course.thumbnail) && (
                     // eslint-disable-next-line @next/next/no-img-element -- miniature externe ou /media de l'API
-                    <img src={course.thumbnail} alt="" className="h-full w-full object-cover" />
+                    <img src={safeImageUrl(course.thumbnail)!} alt="" className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className="min-w-0">

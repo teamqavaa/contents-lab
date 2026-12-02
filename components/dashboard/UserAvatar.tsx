@@ -1,4 +1,5 @@
 import { getInitials } from '@/lib/initials';
+import { safeImageUrl } from '@/lib/media';
 
 interface UserAvatarProps {
   name?: string | null;
@@ -12,11 +13,12 @@ interface UserAvatarProps {
 export default function UserAvatar({ name, email, avatarUrl, size = 40, className = '' }: UserAvatarProps) {
   const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
 
-  if (avatarUrl) {
+  const src = safeImageUrl(avatarUrl);
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- avatar servi par le SSO (domaine variable)
       <img
-        src={avatarUrl}
+        src={src}
         alt={name || 'User avatar'}
         style={style}
         className={`rounded-full object-cover bg-neutral-100 shrink-0 ${className}`}

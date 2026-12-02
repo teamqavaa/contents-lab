@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { safeImageUrl } from '@/lib/media';
 
 interface CourseDetails {
   id: string;
@@ -59,9 +60,9 @@ export default function CartItemCard({ item, onRemove }: CartItemCardProps) {
     <div className={`flex items-center justify-between bg-white rounded-2xl p-5 sm:p-6 border border-neutral-200/80 shadow-xs transition-all hover:shadow-md ${isRemoving ? 'opacity-50 pointer-events-none' : ''}`}>
       <div className="flex items-center gap-4 sm:gap-6">
         <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-neutral-100 overflow-hidden shrink-0 flex items-center justify-center">
-          {course?.thumbnail && course.thumbnail !== 'string' ? (
+          {safeImageUrl(course?.thumbnail) ? (
             <Image
-              src={course.thumbnail}
+              src={safeImageUrl(course.thumbnail)!}
               alt={course.title || 'Course'}
               fill
               className="object-cover"

@@ -1,5 +1,6 @@
 // components/learning/LearningHome.tsx — page d'accueil de l'utilisateur connecté
 import Link from 'next/link';
+import { safeImageUrl } from '@/lib/media';
 import {
   ArrowRight,
   BookOpen,
@@ -35,7 +36,8 @@ interface LearningHomeProps {
   labsCount: number;
 }
 
-function Thumbnail({ src, className = '' }: { src?: string | null; className?: string }) {
+function Thumbnail({ src: rawSrc, className = '' }: { src?: string | null; className?: string }) {
+  const src = safeImageUrl(rawSrc);
   return (
     <div className={`overflow-hidden bg-gradient-to-br from-[#ece9fd] to-sky-100 ${className}`}>
       {src && (

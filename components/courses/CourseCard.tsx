@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { safeImageUrl } from '@/lib/media';
 import { Course } from '@/actions/courses';
 import AddToCartButton from './AddToCartButton';
 
@@ -37,7 +38,7 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
   const careerPath = `/career-tracks/${course.slug}`;
   const cover = (
     <Image
-      src={image || '/career.jpg'}
+      src={safeImageUrl(image) || '/career.jpg'}
       alt={title}
       fill
       className={`object-cover ${progress ? '' : 'group-hover:scale-105 transition-transform duration-300'}`}

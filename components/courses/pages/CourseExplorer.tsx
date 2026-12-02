@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import CourseCard, { CourseItem } from './CourseCard';
 import FilterSidebar, { FilterState } from './FilterSidebar';
 import { getPopularCourses } from '@/actions/courses';
+import { safeImageUrl } from '@/lib/media';
 
 export default function CourseExplorer() {
   const [activeTab, setActiveTab] = useState<'Discover' | 'All courses' | 'Favorites' | 'In progress'>('Discover');
@@ -38,7 +39,7 @@ export default function CourseExplorer() {
           topic: item.category_details?.name || 'General',
           orgName: 'E-Learning Platform',
           orgLogo: '/career.jpg',
-          image: item.image || item.thumbnail || '/images/default-course.jpg',
+          image: safeImageUrl(item.image || item.thumbnail) || '/career.jpg',
           price: item.price ?? 0,
           originalPrice: item.originalPrice,
           isFavorite: false,

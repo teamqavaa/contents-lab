@@ -7,6 +7,7 @@ import { ArrowRight, Loader2, Route, Search } from 'lucide-react';
 
 import { searchCourses, type CourseSearchResult } from '@/actions/catalog';
 import { capitalize, plural } from '@/lib/format';
+import { safeImageUrl } from '@/lib/media';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -146,9 +147,9 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                 className={`flex items-center gap-3 rounded-[var(--radius-btn)] p-2 ${index === active ? 'bg-neutral-100' : ''}`}
               >
                 <span className="h-12 w-16 shrink-0 overflow-hidden rounded bg-neutral-200">
-                  {course.thumbnail && (
+                  {safeImageUrl(course.thumbnail) && (
                     // eslint-disable-next-line @next/next/no-img-element -- miniatures servies par courses-api
-                    <img src={course.thumbnail} alt="" className="h-full w-full object-cover" />
+                    <img src={safeImageUrl(course.thumbnail)!} alt="" className="h-full w-full object-cover" />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
