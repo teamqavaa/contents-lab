@@ -103,6 +103,28 @@ describe("QuizLesson", () => {
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument()
   })
 
+  it("opens the attempt full screen and keeps the answers when leaving and resuming", async () => {
+    actions.getQuiz.mockResolvedValue({ ok: true, data: makeQuiz() })
+    actions.startQuizAttempt.mockResolvedValue({ ok: true, data: attempt })
+    render(<QuizLesson quizId={QUIZ_ID} />)
+
+    expect(await screen.findByRole("button", { name: /start quiz/i })).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /start quiz/i }))
+    const dialog = await screen.findByRole("dialog", { name: "Python basics" })
+    expect(dialog).toHaveClass("fixed", "inset-0")
+    fireEvent.change(screen.getByLabelText("Answer to question 2"), { target: { value: "Paris" } })
+
+    fireEvent.click(screen.getByRole("button", { name: /back to lesson/i }))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+
+    // L'API renvoie la même tentative en cours : les réponses saisies sont conservées
+    fireEvent.click(screen.getByRole("button", { name: /resume quiz/i }))
+    await screen.findByRole("dialog")
+    expect(screen.getByLabelText("Answer to question 2")).toHaveValue("Paris")
+  })
+
   it("resumes an attempt in progress and shows the timer", async () => {
     const deadline = new Date(Date.now() + 5 * 60 * 1000).toISOString()
     actions.getQuiz.mockResolvedValue({

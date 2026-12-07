@@ -22,7 +22,12 @@ vi.mock("@/components/lab/code-editor", () => ({ default: () => null }))
 const labSessions = vi.hoisted(() => ({ getLab: vi.fn() }))
 vi.mock("@/actions/lab-sessions", () => labSessions)
 vi.mock("@/components/lab/lab-workspace", () => ({
-  default: ({ lab }: { lab: { title: string } }) => <div>Workspace {lab.title}</div>,
+  default: ({ lab, onCompleted }: { lab: { title: string }; onCompleted?: () => void }) => (
+    <div>
+      Workspace {lab.title}
+      <button type="button" onClick={onCompleted}>Finish lab</button>
+    </div>
+  ),
 }))
 
 import CoursePlayerClient from "./CoursePlayerClient"
@@ -91,6 +96,17 @@ describe("CoursePlayerClient lesson kinds", () => {
     fireEvent.click(screen.getByRole("button", { name: /back to lesson/i }))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     await waitFor(() => expect(dashboard.getEnrollment).toHaveBeenCalledWith("python"))
+  })
+
+  it("returns to the player once the lab is completed", async () => {
+    labSessions.getLab.mockResolvedValue({ ok: true, lab: { id: "lab-1", slug: "lists", title: "Lists lab" } })
+    render(<CoursePlayerClient course={course} enrollment={enrollment} />)
+    open("Practice lab")
+    fireEvent.click(screen.getByRole("button", { name: /open the lab/i }))
+    fireEvent.click(await screen.findByRole("button", { name: /finish lab/i }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 3000 })
+    expect(dashboard.getEnrollment).toHaveBeenCalledWith("python")
   })
 
   it("shows the text of a reading lesson and keeps Mark as complete", () => {

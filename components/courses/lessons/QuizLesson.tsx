@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, Clock, ListChecks, Loader2, RotateCcw, SkipForward, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, ListChecks, Loader2, RotateCcw, SkipForward, XCircle } from 'lucide-react';
 
 import {
   getQuiz,
@@ -60,6 +60,8 @@ export default function QuizLesson({ quizId, onPassed, onNext }: QuizLessonProps
   const [notice, setNotice] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const submittedRef = useRef(false);
+  // Tentative quittée par « Back to lesson » : la reprendre garde les réponses saisies
+  const [leftAttemptId, setLeftAttemptId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setView({ kind: 'loading' });
@@ -93,7 +95,8 @@ export default function QuizLesson({ quizId, onPassed, onNext }: QuizLessonProps
       return;
     }
     submittedRef.current = false;
-    if (quiz) setAnswers(initialAnswers(quiz));
+    if (quiz && result.data.id !== leftAttemptId) setAnswers(initialAnswers(quiz));
+    setLeftAttemptId(null);
     setView({ kind: 'taking', attempt: result.data });
   };
 
@@ -124,6 +127,17 @@ export default function QuizLesson({ quizId, onPassed, onNext }: QuizLessonProps
     else setNotice(result.message);
   };
 
+  // Plein écran pendant une tentative et sur son résultat : la page sous le quiz ne défile pas
+  const fullScreen = view.kind === 'taking' || view.kind === 'result';
+  useEffect(() => {
+    if (!fullScreen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [fullScreen]);
+
   // Minuteur : soumission automatique à la fin du temps imparti
   const takingAttempt = view.kind === 'taking' ? view.attempt : null;
   useEffect(() => {
@@ -152,14 +166,38 @@ export default function QuizLesson({ quizId, onPassed, onNext }: QuizLessonProps
       return { ...previous, [questionId]: next };
     });
 
-  const shell = (children: ReactNode) => (
-    <div className="w-full bg-neutral-950 border-b border-neutral-800 shrink-0 flex justify-center">
-      <section className="w-full max-w-3xl px-8 py-10 flex flex-col gap-5" aria-label="Quiz">
-        {children}
-        {notice && <p role="alert" className="text-sm text-amber-400">{notice}</p>}
-      </section>
-    </div>
+  // Retour au lecteur : une tentative en cours reste reprenable ; après un résultat, le quiz est relu
+  // (tentatives, meilleur score à jour)
+  const leaveFullScreen = () => {
+    if (view.kind === 'taking') {
+      setLeftAttemptId(view.attempt.id);
+      setView({ kind: 'intro' });
+    } else {
+      void load();
+    }
+  };
+
+  const content = (children: ReactNode) => (
+    <section className="w-full max-w-3xl px-8 py-10 flex flex-col gap-5" aria-label="Quiz">
+      {children}
+      {notice && <p role="alert" className="text-sm text-amber-400">{notice}</p>}
+    </section>
   );
+
+  const shell = (children: ReactNode) =>
+    fullScreen ? (
+      // Tentative et résultat en plein écran, par-dessus le lecteur (une tentative en cours reste reprenable)
+      <div role="dialog" aria-modal="true" aria-label={quiz?.title ?? 'Quiz'} className="fixed inset-0 z-[100] overflow-y-auto bg-neutral-950 text-neutral-100">
+        <div className="sticky top-0 z-10 flex justify-start border-b border-neutral-800 bg-neutral-950/95 px-4 py-3 backdrop-blur">
+          <button type="button" onClick={leaveFullScreen} className="btn btn-ghost btn-sm text-neutral-200">
+            <ArrowLeft className="w-4 h-4" /> Back to lesson
+          </button>
+        </div>
+        <div className="flex justify-center">{content(children)}</div>
+      </div>
+    ) : (
+      <div className="w-full bg-neutral-950 border-b border-neutral-800 shrink-0 flex justify-center">{content(children)}</div>
+    );
 
   if (view.kind === 'loading') {
     return shell(
@@ -207,7 +245,7 @@ export default function QuizLesson({ quizId, onPassed, onNext }: QuizLessonProps
           {canRetry ? (
             <button type="button" onClick={start} disabled={pending} className="btn btn-primary">
               {pending && <Loader2 className="w-4 h-4 animate-spin" />}
-              {attempts.count ? 'Try again' : 'Start quiz'}
+              {leftAttemptId ? 'Resume quiz' : attempts.count ? 'Try again' : 'Start quiz'}
             </button>
           ) : (
             <p className="text-sm text-neutral-400">No attempts left.</p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, FlaskConical, Loader2, SkipForward } from 'lucide-react';
 
 import LabWorkspace from '@/components/lab/lab-workspace';
@@ -22,6 +22,8 @@ interface LabLessonProps {
   /** Appelé à la fermeture du lab : le lecteur relit la progression (lab réussi = leçon terminée). */
   onClose?: () => void;
 }
+
+export const COMPLETED_CLOSE_DELAY_MS = 1500;
 
 type LoadState =
   | { status: 'idle' }
@@ -48,10 +50,24 @@ export default function LabLesson({ lab, completed, onNext, onClose }: LabLesson
     setState(result.ok ? { status: 'ready', lab: result.lab } : { status: 'error', message: 'Unable to load this lab.' });
   };
 
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const closeLab = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
     setOpen(false);
     onClose?.();
   };
+
+  // Lab réussi : retour automatique au lecteur, après un court instant pour voir la réussite
+  const handleCompleted = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(closeLab, COMPLETED_CLOSE_DELAY_MS);
+  };
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+  }, []);
 
   // Plein écran : la page sous le lab ne défile pas
   useEffect(() => {
@@ -100,7 +116,7 @@ export default function LabLesson({ lab, completed, onNext, onClose }: LabLesson
       {open && (
         <div role="dialog" aria-modal="true" aria-label={lab?.title ?? 'Practice lab'} className="fixed inset-0 z-[100] bg-background text-foreground">
           {state.status === 'ready' ? (
-            <LabWorkspace lab={state.lab} />
+            <LabWorkspace lab={state.lab} onCompleted={handleCompleted} />
           ) : (
             <div className="flex h-dvh flex-col items-center justify-center gap-3 text-sm text-neutral-500">
               {state.status === 'error' ? (

@@ -38,7 +38,14 @@ type StoredProgress = {
   openStepIds: string[]
 }
 
-export default function LabWorkspace({ lab }: { lab: Lab }) {
+export default function LabWorkspace({
+  lab,
+  onCompleted,
+}: {
+  lab: Lab
+  /** Appelé quand l'élève réussit le lab pendant cette visite (pas pour un lab déjà réussi à l'ouverture). */
+  onCompleted?: () => void
+}) {
   const language = lab.language
   const config = LANGUAGE_CONFIG[language]
   const isDesktop = useMediaQuery("(min-width: 1024px)")
@@ -172,6 +179,7 @@ export default function LabWorkspace({ lab }: { lab: Lab }) {
         setStepStatus(
           Object.fromEntries(lab.steps.map((step) => [step.id, "done"]))
         )
+        onCompleted?.()
       }
     }
     run()
@@ -284,6 +292,7 @@ export default function LabWorkspace({ lab }: { lab: Lab }) {
       setStepStatus(
         Object.fromEntries(lab.steps.map((step) => [step.id, "done"]))
       )
+      onCompleted?.()
     }
   }
 
