@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -19,6 +19,11 @@ vi.mock("@/actions/quizzes", () => ({
   getQuizAttempt: vi.fn(),
 }))
 vi.mock("@/components/lab/code-editor", () => ({ default: () => null }))
+const labSessions = vi.hoisted(() => ({ getLab: vi.fn() }))
+vi.mock("@/actions/lab-sessions", () => labSessions)
+vi.mock("@/components/lab/lab-workspace", () => ({
+  default: ({ lab }: { lab: { title: string } }) => <div>Workspace {lab.title}</div>,
+}))
 
 import CoursePlayerClient from "./CoursePlayerClient"
 
@@ -69,13 +74,23 @@ describe("CoursePlayerClient lesson kinds", () => {
     expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument()
   })
 
-  it("opens the lab with the course and lesson, without Mark as complete", () => {
+  it("opens the lab full screen in the player, without Mark as complete", async () => {
+    labSessions.getLab.mockResolvedValue({ ok: true, lab: { id: "lab-1", slug: "lists", title: "Lists lab" } })
     render(<CoursePlayerClient course={course} enrollment={enrollment} />)
     open("Practice lab")
-    const link = screen.getByRole("link", { name: /open the lab/i })
-    expect(link).toHaveAttribute("href", `/labs/lists?course=python&lesson=${LAB_LESSON_ID}`)
     expect(screen.queryByText("No valid video URL found for this lesson")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /mark as complete/i })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /open the lab/i }))
+    const dialog = screen.getByRole("dialog", { name: "Lists lab" })
+    expect(dialog).toHaveClass("fixed", "inset-0")
+    expect(await screen.findByText("Workspace Lists lab")).toBeInTheDocument()
+    expect(labSessions.getLab).toHaveBeenCalledWith("lists")
+
+    // Fermeture : retour au lecteur et relecture de la progression
+    fireEvent.click(screen.getByRole("button", { name: /back to lesson/i }))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    await waitFor(() => expect(dashboard.getEnrollment).toHaveBeenCalledWith("python"))
   })
 
   it("shows the text of a reading lesson and keeps Mark as complete", () => {

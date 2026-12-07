@@ -303,10 +303,9 @@ export default function CoursePlayerClient({ course, enrollment }: CoursePlayerC
       <LabLesson
         key={activeLesson.id}
         lab={activeLesson.lab_details ?? null}
-        courseSlug={course.slug}
-        lessonId={activeLesson.id}
         completed={completedIds.has(activeLesson.id)}
         onNext={hasNextLesson ? handleNextLesson : undefined}
+        onClose={refreshEnrollment}
       />
     );
   } else if (lessonType === 'QUIZ' && activeLesson?.quiz) {
