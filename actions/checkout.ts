@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeInternalPath } from "@/lib/sso";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -93,8 +94,14 @@ export async function initiatePayment(formData: FormData) {
       throw new Error(data.detail || "Failed to initialize payment.");
     }
 
-    if (data.client_secret && data.client_secret.startsWith("http")) {
-      redirect(data.client_secret);
+    const target: unknown = data.client_secret;
+    if (typeof target === "string" && target.startsWith("/")) {
+      // Page de succès interne (QAVAA) : on reste sur le domaine courant (learn2ignite.com ou test)
+      redirect(safeInternalPath(target, "/dashboard"));
+    } else if (typeof target === "string" && target.startsWith("http")) {
+      // Compatibilité : ancienne API renvoyant une URL absolue vers notre propre page /qavaa
+      const url = new URL(target);
+      redirect(url.pathname === "/qavaa" ? `${url.pathname}${url.search}` : target);
     } else {
       redirect(`/payments/success?order_id=${orderId}&payment_id=${data.id}`);
     }
