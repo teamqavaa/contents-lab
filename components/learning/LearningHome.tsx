@@ -27,6 +27,7 @@ import { capitalize, formatMinutes, plural, timeAgo } from '@/lib/format';
 import { getFirstName } from '@/lib/initials';
 import { learningStreaks } from '@/lib/streak';
 import ProgressRing from './ProgressRing';
+import CoverImage from '@/components/media/CoverImage';
 
 interface LearningHomeProps {
   user: ConnectedUser | null;
@@ -40,10 +41,7 @@ function Thumbnail({ src: rawSrc, className = '' }: { src?: string | null; class
   const src = safeImageUrl(rawSrc);
   return (
     <div className={`overflow-hidden bg-gradient-to-br from-[#ece9fd] to-sky-100 ${className}`}>
-      {src && (
-        // eslint-disable-next-line @next/next/no-img-element -- miniatures servies par courses-api (domaines variables)
-        <img src={src} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-      )}
+      <CoverImage src={src} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { PlayCircle, VolumeX } from 'lucide-react';
 
 import type { VideoSource } from '@/lib/video';
 import { safeImageUrl } from '@/lib/media';
+import CoverImage from '@/components/media/CoverImage';
 
 export default function PromoVideo({ source, poster: rawPoster, title }: { source: VideoSource | null; poster: string | null; title: string }) {
   const poster = safeImageUrl(rawPoster);
@@ -32,10 +33,7 @@ export default function PromoVideo({ source, poster: rawPoster, title }: { sourc
           />
         ) : (
           <>
-            {poster && (
-              // eslint-disable-next-line @next/next/no-img-element -- miniature servie par courses-api
-              <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
-            )}
+            <CoverImage src={poster} className="absolute inset-0 h-full w-full object-cover opacity-60" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-indigo-600">
                 <PlayCircle className="h-8 w-8" aria-hidden="true" />
