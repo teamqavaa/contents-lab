@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useFavorites } from '@/lib/useFavorites';
 import { getRecentCourses } from '@/actions/courses';
 import CourseCard, { CourseItem } from './pages/CourseCard';
 
@@ -8,6 +9,8 @@ import CourseCard, { CourseItem } from './pages/CourseCard';
 export default function RecentlyAddedCourses() {
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Favoris enregistrés par courses-api, partagés avec la grille « Top Rated »
+  const { favoriteIds, toggleFavorite } = useFavorites();
 
   useEffect(() => {
     async function fetchData() {
@@ -46,11 +49,6 @@ export default function RecentlyAddedCourses() {
     fetchData();
   }, []);
 
-  const handleToggleFavorite = (id: string) => {
-    setCourses((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, isFavorite: !item.isFavorite } : item))
-    );
-  };
 
   if (!isLoading && courses.length === 0) {
     return null;
@@ -68,7 +66,11 @@ export default function RecentlyAddedCourses() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {courses.map((course) => (
-              <CourseCard key={course.id} course={course} onToggleFavorite={handleToggleFavorite} />
+              <CourseCard
+                key={course.id}
+                course={{ ...course, isFavorite: favoriteIds.has(course.id) }}
+                onToggleFavorite={toggleFavorite}
+              />
             ))}
           </div>
         )}
