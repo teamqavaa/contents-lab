@@ -7,7 +7,9 @@ import Topbar from '@/components/dashboard/Topbar';
 import { canManageCourses } from '@/lib/roles';
 
 export const metadata: Metadata = {
-  title: 'Dashboard · Ignite',
+  title: 'Dashboard',
+  // Espace personnel : hors des moteurs de recherche
+  robots: { index: false, follow: false },
 };
 
 /**

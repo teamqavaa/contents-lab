@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import QavaaSuccessContent from "@/components/payments/QavaaSuccessContent";
+
+// Page privée (session requise) : hors des moteurs de recherche
+export const metadata: Metadata = {
+  title: "Payment confirmed",
+  robots: { index: false, follow: false },
+};
 
 export default function QavaaSuccessPage() {
   return (

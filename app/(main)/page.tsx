@@ -1,4 +1,5 @@
 // app/(main)/page.tsx — accueil : page d'apprentissage si l'utilisateur est connecté, sinon page vitrine
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 
 import { getPublishedCourses } from "@/actions/catalog";
@@ -7,9 +8,15 @@ import { getLabs } from "@/actions/lab-sessions";
 import { getConnectedUser } from "@/actions/user";
 import HomePage from "@/components/home/Home";
 import LearningHome from "@/components/learning/LearningHome";
+import { PAGE_DESCRIPTIONS, SITE_NAME } from "@/lib/seo";
 
 // Dépend des cookies de session
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: { absolute: `${SITE_NAME} · Online courses, career tracks and coding labs` },
+  description: PAGE_DESCRIPTIONS.home,
+};
 
 export default async function Home() {
   // Le cas « connecté + ?redirect= » est géré par proxy.ts

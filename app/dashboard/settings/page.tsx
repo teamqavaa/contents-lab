@@ -5,7 +5,7 @@ import { getConnectedUser } from '@/actions/user';
 import SettingsForms from '@/components/dashboard/SettingsForms';
 
 export const metadata: Metadata = {
-  title: 'Settings · Ignite',
+  title: 'Settings',
 };
 
 export default async function DashboardSettingsPage() {
