@@ -15,6 +15,7 @@ import { courseTotals, publishedModules } from "@/lib/curriculum";
 import { capitalize, formatMinutes, plural } from "@/lib/format";
 import { getInitials } from "@/lib/initials";
 import { toVideoSource } from "@/lib/video";
+import { courseDescription } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +32,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const course = await getCourseDetails((await params).slug);
   return course
     ? {
-        title: `${course.title} · Ignite`,
-        description: course.subtitle || course.description.slice(0, 160),
+        title: course.title,
+        description: courseDescription(course, courseTotals(course)),
       }
-    : { title: "Course not found · Ignite" };
+    : { title: "Course not found" };
 }
 
 /** Questions fréquentes construites uniquement à partir des données du cours. */

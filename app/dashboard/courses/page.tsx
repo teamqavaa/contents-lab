@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import MyCourses from '@/components/dashboard/MyCourses';
 
 export const metadata: Metadata = {
-  title: 'My courses · Ignite',
+  title: 'My courses',
 };
 
 export default async function DashboardCoursesPage({

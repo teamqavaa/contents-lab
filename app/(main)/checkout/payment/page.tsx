@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import PaymentForm from "@/components/payments/PaymentForm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+
+// Page privée (session requise) : hors des moteurs de recherche
+export const metadata: Metadata = {
+  title: "Checkout",
+  robots: { index: false, follow: false },
+};
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 

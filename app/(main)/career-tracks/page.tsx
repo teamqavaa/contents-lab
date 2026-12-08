@@ -5,11 +5,13 @@ import { getPublishedCourses, searchCourses } from '@/actions/catalog';
 import CareerTracksExplorer from '@/components/career-tracks/CareerTracksExplorer';
 import type { TrackSummary } from '@/components/career-tracks/types';
 import { courseTotals } from '@/lib/curriculum';
+import { PAGE_DESCRIPTIONS } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Career tracks · Ignite',
+  title: 'Career tracks',
+  description: PAGE_DESCRIPTIONS.careerTracks,
 };
 
 type Props = { searchParams: Promise<{ q?: string; category?: string }> };

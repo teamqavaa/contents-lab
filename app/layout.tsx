@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
+import { DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 
 const montserrat = Montserrat({
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Qavaa Innovate - Learning Platform",
-  description: "Ignite your future with Qavaa Innovate's Learning Platform. Explore courses, track your progress, and unlock your potential.",
+  // Chaque page donne son propre titre ; le modèle ajoute le nom du site.
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+  description: DEFAULT_DESCRIPTION,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

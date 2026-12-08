@@ -1,9 +1,16 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getMyEnrolledCourses } from '@/actions/cart';
 import { getEnrollment } from '@/actions/dashboard';
 import CoursePlayerClient from '@/components/courses/CoursePlayerClient';
 import { checkUserEnrollment } from '@/lib/enrollmentCheck';
 import { getCourseBySlug } from '@/lib/courseService';
+
+// Page privée (session requise) : hors des moteurs de recherche
+export const metadata: Metadata = {
+  title: 'Course player',
+  robots: { index: false, follow: false },
+};
 
 
 interface LearnPageProps {
