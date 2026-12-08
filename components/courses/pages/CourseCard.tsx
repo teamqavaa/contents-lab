@@ -60,7 +60,8 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
               onToggleFavorite(course.id);
             }}
             className="btn btn-light btn-icon btn-sm absolute top-3 right-3 z-10 bg-white/80 backdrop-blur-md hover:text-red-500 shadow-xs"
-            aria-label="Favorite"
+            aria-label={course.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            aria-pressed={Boolean(course.isFavorite)}
           >
             <svg
               className={`w-4 h-4 ${course.isFavorite ? 'fill-red-500 stroke-red-500' : 'fill-none stroke-current stroke-[2]'}`}

@@ -5,11 +5,14 @@ import CourseCard, { CourseItem } from './CourseCard';
 import FilterSidebar, { FilterState } from './FilterSidebar';
 import { getPopularCourses } from '@/actions/courses';
 import { safeImageUrl } from '@/lib/media';
+import { useFavorites } from '@/lib/useFavorites';
 
 export default function CourseExplorer() {
   const [activeTab, setActiveTab] = useState<'Discover' | 'All courses' | 'Favorites' | 'In progress'>('Discover');
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Favoris enregistrés par courses-api : conservés après un rechargement
+  const { favoriteIds, toggleFavorite } = useFavorites();
   const [filters, setFilters] = useState<FilterState>({
     searchQuery: '',
     selectedTypes: [],
@@ -57,16 +60,14 @@ export default function CourseExplorer() {
     fetchCourses();
   }, []);
 
-  // Toggle Favoris
-  const handleToggleFavorite = (id: string) => {
-    setCourses((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, isFavorite: !item.isFavorite } : item))
-    );
-  };
+  const coursesWithFavorites = useMemo(
+    () => courses.map((course) => ({ ...course, isFavorite: favoriteIds.has(course.id) })),
+    [courses, favoriteIds],
+  );
 
   // Logique de filtrage dynamique
   const filteredCourses = useMemo(() => {
-    return courses.filter((course) => {
+    return coursesWithFavorites.filter((course) => {
       // 1. Onglets
       if (activeTab === 'Favorites' && !course.isFavorite) return false;
       if (activeTab === 'In progress' && !course.isInProgress) return false;
@@ -97,7 +98,7 @@ export default function CourseExplorer() {
 
       return true;
     });
-  }, [courses, activeTab, filters]);
+  }, [coursesWithFavorites, activeTab, filters]);
 
   const resetFilters = () => {
     setFilters({
@@ -149,7 +150,7 @@ export default function CourseExplorer() {
             ) : filteredCourses.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {filteredCourses.map((course) => (
-                  <CourseCard key={course.id} course={course} onToggleFavorite={handleToggleFavorite} />
+                  <CourseCard key={course.id} course={course} onToggleFavorite={toggleFavorite} />
                 ))}
               </div>
             ) : (
