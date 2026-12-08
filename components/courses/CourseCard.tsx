@@ -1,10 +1,10 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { safeImageUrl } from '@/lib/media';
 import { Course } from '@/actions/courses';
 import AddToCartButton from './AddToCartButton';
+import CoverImage from '@/components/media/CoverImage';
 
 interface CourseCardProps {
   course: Course & {
@@ -37,10 +37,10 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
   // Accueil : image, titre et bouton Details mènent au career track (mêmes liens que les cartes de Browse Courses)
   const careerPath = `/career-tracks/${course.slug}`;
   const cover = (
-    <Image
+    <CoverImage
+      optimized
       src={safeImageUrl(image) || '/career.jpg'}
       alt={title}
-      fill
       className={`object-cover ${progress ? '' : 'group-hover:scale-105 transition-transform duration-300'}`}
       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 33vw, 25vw"
     />
@@ -48,7 +48,7 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
 
   return (
     <div className="group flex flex-col bg-white rounded-3xl shadow-sm border border-neutral-100 hover:shadow-md transition-shadow overflow-hidden h-full">
-      <div className="relative w-full aspect-[16/10] bg-neutral-100 overflow-hidden">
+      <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-[#ece9fd] to-sky-100 overflow-hidden">
         {progress ? cover : (
           <Link href={careerPath} className="block relative w-full h-full">
             {cover}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import CoverImage from '@/components/media/CoverImage';
 import { safeImageUrl } from '@/lib/media';
 
 interface CourseDetails {
@@ -60,18 +60,16 @@ export default function CartItemCard({ item, onRemove }: CartItemCardProps) {
     <div className={`flex items-center justify-between bg-white rounded-2xl p-5 sm:p-6 border border-neutral-200/80 shadow-xs transition-all hover:shadow-md ${isRemoving ? 'opacity-50 pointer-events-none' : ''}`}>
       <div className="flex items-center gap-4 sm:gap-6">
         <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-neutral-100 overflow-hidden shrink-0 flex items-center justify-center">
-          {safeImageUrl(course?.thumbnail) ? (
-            <Image
-              src={safeImageUrl(course.thumbnail)!}
-              alt={course.title || 'Course'}
-              fill
-              className="object-cover"
-            />
-          ) : (
-            <svg className="w-8 h-8 text-neutral-400 stroke-[1.5]" fill="none" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-            </svg>
-          )}
+          {/* Icône sous l'image : visible si la miniature manque ou ne se charge pas */}
+          <svg className="w-8 h-8 text-neutral-400 stroke-[1.5]" fill="none" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+          <CoverImage
+            optimized
+            src={safeImageUrl(course?.thumbnail)}
+            alt={course?.title || 'Course'}
+            className="object-cover"
+          />
         </div>
 
         <div className="flex flex-col gap-1">

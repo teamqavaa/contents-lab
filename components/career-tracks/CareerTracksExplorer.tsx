@@ -10,6 +10,7 @@ import { capitalize, formatMinutes, plural } from '@/lib/format';
 import { safeImageUrl } from '@/lib/media';
 import { TRACK_TYPES } from '@/lib/curriculum';
 import type { TrackSummary } from './types';
+import CoverImage from '@/components/media/CoverImage';
 
 const LEVEL_ORDER = ['beginner', 'intermediate', 'advanced', 'all'];
 const SEARCH_LIMIT = 50;
@@ -201,10 +202,7 @@ export default function CareerTracksExplorer({
             {filtered.map((track) => (
               <li key={track.id} className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white">
                 <div className="relative h-48 bg-gradient-to-br from-neutral-800 to-neutral-600">
-                  {safeImageUrl(track.thumbnail) && (
-                    // eslint-disable-next-line @next/next/no-img-element -- miniatures servies par courses-api
-                    <img src={safeImageUrl(track.thumbnail)!} alt="" className="h-full w-full object-cover" />
-                  )}
+                  <CoverImage src={safeImageUrl(track.thumbnail)} className="h-full w-full object-cover" />
                   <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-sm font-medium text-neutral-900">
                     {track.category}
                   </span>

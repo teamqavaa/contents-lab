@@ -1,8 +1,8 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { safeImageUrl } from '@/lib/media';
+import CoverImage from '@/components/media/CoverImage';
 
 export interface CourseItem {
   id: string;
@@ -37,12 +37,12 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
 
       {/* Header visuel & Contenu */}
       <div>
-        <div className="relative w-full aspect-[16/10] bg-neutral-900 overflow-hidden">
+        <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-neutral-800 to-neutral-600 overflow-hidden">
           <Link href={coursePath} className="block relative w-full h-full">
-            <Image
+            <CoverImage
+              optimized
               src={safeImageUrl(course.image) || '/career.jpg'}
               alt={course.title}
-              fill
               className="object-cover group-hover:scale-105 transition-transform duration-300"
             />
           </Link>
