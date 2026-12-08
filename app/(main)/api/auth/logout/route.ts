@@ -23,7 +23,7 @@ export async function POST() {
     });
   });
 
-  return NextResponse.json({ success: true, message: 'Cookies supprimés' });
+  return NextResponse.json({ success: true, message: 'Cookies cleared' });
 }
 
 // Optionnel: supporter aussi la méthode GET si nécessaire

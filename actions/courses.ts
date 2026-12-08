@@ -98,7 +98,7 @@ async function fetchSortedCourses(
     ]);
 
     if (!response.ok) {
-      throw new Error(`Erreur lors de la récupération des cours: ${response.statusText}`);
+      throw new Error(`Could not load courses: ${response.statusText}`);
     }
 
     const apiCourses: ApiCourse[] = await response.json();
