@@ -26,13 +26,13 @@ export default async function PaymentForm({ orderId }: { orderId: string }) {
     });
 
     if (!response.ok) {
-      throw new Error("Erreur lors de la récupération des modes de paiement.");
+      throw new Error("Could not load payment methods.");
     }
 
     const data = await response.json();
     providers = data.filter((p: PaymentProvider) => p.is_active === true);
   } catch (err: any) {
-    fetchError = err.message || "Impossible de charger les paiements.";
+    fetchError = err.message || "Unable to load payments.";
   }
 
   return <PaymentFormClient orderId={orderId} initialProviders={providers} fetchError={fetchError} />;

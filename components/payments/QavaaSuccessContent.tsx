@@ -92,7 +92,7 @@ export default function QavaaSuccessContent() {
                 className="flex items-center justify-between p-3 bg-white rounded-lg border border-neutral-200"
               >
                 <span className="text-sm font-semibold text-neutral-800">
-                  {item.course?.title || "Cours sans titre"}
+                  {item.course?.title || "Untitled course"}
                 </span>
                 <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
               </div>
