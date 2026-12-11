@@ -204,7 +204,8 @@ export default function LabForm({ lab, skills, isAdmin }: LabFormProps) {
 
         {steps.length === 0 ? (
           <p className="rounded-xl border border-dashed border-neutral-200 p-6 text-center text-sm text-neutral-500">
-            No step yet. Add the first one.
+            No step: learners get a free practice editor with the description and the starter code above.
+            Add steps to turn it into a guided lab.
           </p>
         ) : (
           <ol className="flex flex-col gap-3">

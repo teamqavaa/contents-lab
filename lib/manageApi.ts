@@ -22,10 +22,31 @@ export function readErrors(data: unknown): ApiError {
 
   const errors: Record<string, string> = {};
   for (const [field, value] of Object.entries(record)) {
-    errors[field] = Array.isArray(value) ? String(value[0]) : String(value);
+    const text = firstMessage(value);
+    if (text) errors[field] = text;
   }
   const first = Object.entries(errors)[0];
-  return { message: first ? `${first[0]}: ${first[1]}` : 'Invalid data.', errors };
+  if (!first) return { message: 'Invalid data.', errors };
+  // Message lisible : « Title: … » plutôt que le nom technique du champ (« title: … », « non_field_errors: … »)
+  const [field, text] = first;
+  return { message: field === 'non_field_errors' ? text : `${fieldLabel(field)}: ${text}`, errors };
+}
+
+/** Premier message d'une erreur DRF, même imbriquée (liste d'objets pour les étapes, etc.). */
+function firstMessage(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value !== 'object') return String(value);
+  const items = Array.isArray(value) ? value : Object.values(value as Record<string, unknown>);
+  for (const item of items) {
+    const text = firstMessage(item);
+    if (text) return text;
+  }
+  return '';
+}
+
+function fieldLabel(field: string): string {
+  const words = field.replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export async function apiCall(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; data: unknown }> {
