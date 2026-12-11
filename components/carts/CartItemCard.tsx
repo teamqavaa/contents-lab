@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import CoverImage from '@/components/media/CoverImage';
 import { safeImageUrl } from '@/lib/media';
+import { coursePricing, formatPrice } from '@/lib/price';
 
 interface CourseDetails {
   id: string;
@@ -31,17 +32,9 @@ export default function CartItemCard({ item, onRemove }: CartItemCardProps) {
   const [isRemoving, setIsRemoving] = useState(false);
   const course = item.course_details;
 
-  const originalPrice = course?.price && !isNaN(parseFloat(course.price))
-    ? parseFloat(course.price).toFixed(2)
-    : '0.00';
-
-  const discountPrice = course?.discount_price && !isNaN(parseFloat(course.discount_price))
-    ? parseFloat(course.discount_price).toFixed(2)
-    : null;
-
-  // Détermine quel prix afficher : discount_price s'il existe et est supérieur à 0, sinon originalPrice
-  const hasDiscount = discountPrice !== null && parseFloat(discountPrice) > 0;
-  const finalDisplayPrice = hasDiscount ? discountPrice : originalPrice;
+  // Prix facturé = item.price (calculé par courses-api) ; prix barré et % : même règle que la carte et la page du cours
+  const pricing = coursePricing(course ?? {});
+  const current = item.price ?? pricing.current;
 
  const handleRemoveClick = async () => {
     try {
@@ -86,9 +79,15 @@ export default function CartItemCard({ item, onRemove }: CartItemCardProps) {
       </div>
 
       <div className="flex items-center gap-6 shrink-0">
-        <span className={`text-lg font-bold ${hasDiscount ? 'text-red-600' : 'text-neutral-900'}`}>
-          ${finalDisplayPrice}
-        </span>
+        <div className="flex flex-col items-end">
+          <span className="text-lg font-bold text-neutral-900">{formatPrice(current, { free: true })}</span>
+          {pricing.original && (
+            <span className="flex items-center gap-1.5 text-xs font-semibold">
+              <span className="text-neutral-400 line-through">{formatPrice(pricing.original)}</span>
+              <span className="text-emerald-700">-{pricing.percentOff}%</span>
+            </span>
+          )}
+        </div>
 
         <button
           type="button"

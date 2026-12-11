@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { safeImageUrl } from '@/lib/media';
 import CoverImage from '@/components/media/CoverImage';
+import { formatPrice } from '@/lib/price';
 
 export interface CourseItem {
   id: string;
@@ -18,6 +19,7 @@ export interface CourseItem {
   image: string;
   price: number;
   originalPrice?: number;
+  percentOff?: number;
   isFavorite?: boolean;
   isInProgress?: boolean;
 }
@@ -100,12 +102,17 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
               {course.price === 0 ? (
                 <span className="text-emerald-600 font-bold">Free</span>
               ) : (
-                `$${course.price}`
+                formatPrice(course.price)
               )}
             </span>
             {course.originalPrice && course.originalPrice > course.price && (
               <span className="text-neutral-400 line-through text-[11px] font-normal">
-                ${course.originalPrice}
+                {formatPrice(course.originalPrice)}
+              </span>
+            )}
+            {course.percentOff && (
+              <span className="rounded bg-emerald-50 px-1 py-0.5 text-[10px] font-semibold text-emerald-700">
+                -{course.percentOff}%
               </span>
             )}
           </div>

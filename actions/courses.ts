@@ -1,6 +1,7 @@
 'use server';
 
 import { getMyEnrolledCourses } from "./cart";
+import { coursePricing } from '@/lib/price';
 
 export interface ApiCategory {
   id: string;
@@ -61,6 +62,8 @@ export interface Course {
   rating: number;
   price: number;
   originalPrice?: number;
+  /** % de remise, seulement si originalPrice est renseigné */
+  percentOff?: number;
   level: string;
   slug: string;
   category_details?: ApiCategory;
@@ -112,13 +115,8 @@ async function fetchSortedCourses(
     const coursesToReturn = limit ? sortedCourses.slice(0, limit) : sortedCourses;
 
     return coursesToReturn.map((course) => {
-      const currentPrice = parseFloat(course.discount_price) > 0
-        ? parseFloat(course.discount_price)
-        : parseFloat(course.price);
-
-      const originalPrice = parseFloat(course.discount_price) > 0
-        ? parseFloat(course.price)
-        : undefined;
+      // Même règle que la page du cours, le panier et courses-api (lib/price.ts)
+      const pricing = coursePricing(course);
 
       // Calcul dynamique de la durée totale en minutes et du nombre de leçons
       let totalMinutes = 0;
@@ -154,8 +152,9 @@ async function fetchSortedCourses(
         duration: formatDuration(totalMinutes),
         lessonsCount: calculatedLessonsCount,
         rating: course.average_rating,
-        price: currentPrice,
-        originalPrice: originalPrice,
+        price: pricing.current,
+        originalPrice: pricing.original ?? undefined,
+        percentOff: pricing.percentOff ?? undefined,
         level: course.level,
         slug: course.slug,
         category_details: course.category_details,

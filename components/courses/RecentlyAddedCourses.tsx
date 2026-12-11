@@ -34,6 +34,7 @@ export default function RecentlyAddedCourses() {
           image: item.image || '/career.jpg',
           price: item.price ?? 0,
           originalPrice: item.originalPrice,
+          percentOff: item.percentOff,
           isFavorite: false,
           isInProgress: false,
         }));

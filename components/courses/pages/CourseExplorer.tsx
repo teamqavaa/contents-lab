@@ -45,6 +45,7 @@ export default function CourseExplorer() {
           image: safeImageUrl(item.image || item.thumbnail) || '/career.jpg',
           price: item.price ?? 0,
           originalPrice: item.originalPrice,
+          percentOff: item.percentOff,
           isFavorite: false,
           isInProgress: false,
         }));

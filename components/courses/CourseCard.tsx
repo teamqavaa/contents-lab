@@ -5,6 +5,7 @@ import { safeImageUrl } from '@/lib/media';
 import { Course } from '@/actions/courses';
 import AddToCartButton from './AddToCartButton';
 import CoverImage from '@/components/media/CoverImage';
+import { formatPrice } from '@/lib/price';
 
 interface CourseCardProps {
   course: Course & {
@@ -32,6 +33,7 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
     rating,
     price,
     originalPrice,
+    percentOff,
   } = course;
 
   // Accueil : image, titre et bouton Details mènent au career track (mêmes liens que les cartes de Browse Courses)
@@ -135,11 +137,12 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
           <div className="mt-auto pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col">
               <span className="text-lg font-extrabold text-neutral-900 leading-none">
-                ${price.toFixed(2)} <span className="text-[10px] font-semibold text-neutral-500">USD</span>
+                {formatPrice(price, { free: true })}
               </span>
               {originalPrice && (
-                <span className="text-xs font-semibold text-neutral-400 line-through mt-0.5">
-                  ${originalPrice.toFixed(2)} USD
+                <span className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold">
+                  <span className="text-neutral-400 line-through">{formatPrice(originalPrice)}</span>
+                  {percentOff && <span className="text-emerald-700">-{percentOff}%</span>}
                 </span>
               )}
             </div>

@@ -7,24 +7,14 @@ import type { CourseDetails } from '@/actions/courseDetail';
 import AddToCartButton from '@/components/courses/AddToCartButton';
 import { courseTotals } from '@/lib/curriculum';
 import { formatMinutes, plural } from '@/lib/format';
+import { coursePricing, formatPrice } from '@/lib/price';
 
-function formatPrice(value: number) {
-  return value <= 0 ? 'Free' : `$${value % 1 === 0 ? value : value.toFixed(2)}`;
-}
-
-/** Prix payé et prix barré : discount_price n'est appliqué que s'il est inférieur au prix. */
-export function coursePrices(course: Pick<CourseDetails, 'price' | 'discount_price'>) {
-  const price = Number(course.price) || 0;
-  const discount = Number(course.discount_price) || 0;
-  const hasDiscount = discount > 0 && discount < price;
-  return { current: hasDiscount ? discount : price, original: hasDiscount ? price : null };
-}
 
 export default async function PurchaseCard({ course }: { course: CourseDetails }) {
   const cart = course.is_enrolled ? null : await getMyCart();
   const inCart = Boolean(cart?.items?.some((item) => item.course_details?.id === course.id || item.course === course.id));
   const totals = courseTotals(course);
-  const { current, original } = coursePrices(course);
+  const { current, original, percentOff } = coursePricing(course);
   const lessons = course.modules.flatMap((module) => module.lessons || []).filter((lesson) => lesson.is_published !== false);
   const exercises = lessons.filter((lesson) => lesson.lesson_type === 'QUIZ').length;
   const articles = lessons.filter((lesson) => ['ARTICLE', 'DOCUMENT'].includes(lesson.lesson_type)).length;
@@ -48,11 +38,11 @@ export default async function PurchaseCard({ course }: { course: CourseDetails }
       ) : (
         <div>
           <p className="flex items-baseline gap-2.5">
-            <span className="text-3xl font-extrabold text-neutral-900">{formatPrice(current)}</span>
+            <span className="text-3xl font-extrabold text-neutral-900">{formatPrice(current, { free: true })}</span>
             {original && <span className="text-base text-neutral-400 line-through">{formatPrice(original)}</span>}
-            {original && (
+            {percentOff && (
               <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">
-                -{Math.round(((original - current) / original) * 100)}%
+                -{percentOff}%
               </span>
             )}
           </p>
