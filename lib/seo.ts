@@ -2,6 +2,9 @@
 
 export const SITE_NAME = 'Ignite';
 
+/** URL publique canonique (robots.txt, sitemap, aperçus de partage). */
+export const SITE_URL = (process.env.SITE_URL || 'https://learn2ignite.com').replace(/\/$/, '');
+
 /** Description de repli : pages sans description propre (pages privées, non indexées). */
 export const DEFAULT_DESCRIPTION =
   'Ignite is a learning platform with courses, career tracks and hands-on coding labs to build practical skills.';
@@ -12,6 +15,10 @@ export const PAGE_DESCRIPTIONS = {
     'Browse Ignite courses: filter by topic and level, preview free lessons and learn at your own pace with practical, hands-on exercises.',
   careerTracks:
     'Pick an Ignite career track and follow it step by step: ordered modules, lessons and hands-on labs that take you from beginner to job-ready.',
+  labs: 'Practise in Ignite labs: write real code in the browser, run the checks, get hints and track your progress step by step.',
+  privacy: 'How Ignite collects, uses and protects your personal data, and how to export or delete your account.',
+  terms: 'The terms that apply when you create an Ignite account, buy a course and use the platform.',
+  status: 'Live status of the Ignite platform: website, sign-in service and courses API.',
 } as const;
 
 const MAX_DESCRIPTION = 160;
@@ -72,4 +79,27 @@ export function trackDescription(course: CourseSeoInput, totals: Totals): string
     `Follow the ${course.title} learning path on ${SITE_NAME} step by step: ` +
       `${plural(totals.modules, 'module')}, ${plural(totals.lessons, 'lesson')}.${summary ? ` ${summary}` : ''}`,
   )!;
+}
+
+/**
+ * Aperçu de partage (Open Graph / Twitter) d'une page de contenu. L'image n'est reprise que si c'est
+ * une URL http(s) absolue : sinon l'image par défaut du site (app/opengraph-image.tsx) s'applique.
+ */
+export function shareMetadata(input: { title: string; description?: string; path: string; image?: string | null }) {
+  const image = input.image && /^https?:\/\//.test(input.image) ? input.image : undefined;
+  return {
+    alternates: { canonical: input.path },
+    openGraph: {
+      title: input.title,
+      description: input.description,
+      url: input.path,
+      ...(image ? { images: [{ url: image, alt: input.title }] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image' as const,
+      title: input.title,
+      description: input.description,
+      ...(image ? { images: [image] } : {}),
+    },
+  };
 }

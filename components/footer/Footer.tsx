@@ -32,12 +32,16 @@ const FOOTER_COLUMNS: { title: string; links: FooterLinkProps[] }[] = [
       { label: 'Log in', href: LOGIN_URL, native: true },
       { label: 'Dashboard', href: '/dashboard' },
       { label: 'Settings', href: '/dashboard/settings' },
-      { label: 'Refund policy', href: '/refund-policy' },
+
     ],
   },
   {
     title: 'Qavaa Innovate',
     links: [
+      { label: 'Privacy policy', href: '/privacy' },
+      { label: 'Terms of use', href: '/terms' },
+      { label: 'Refund policy', href: '/refund-policy' },
+      { label: 'System status', href: '/status' },
       { label: 'Tech Fair 2026', href: TECH_FAIR_URL, external: true },
       { label: 'LinkedIn', href: LINKEDIN_URL, external: true },
     ],
@@ -98,11 +102,14 @@ export default function Footer() {
               </a>
             </div>
 
-            {/* Badge de Statut Système */}
-            <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-neutral-200 bg-white text-xs font-medium text-neutral-700 w-fit shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>All systems operational</span>
-            </div>
+            {/* Lien vers la page de statut, qui contrôle les services en direct (/status) */}
+            <Link
+              href="/status"
+              className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-neutral-200 bg-white text-xs font-medium text-neutral-700 w-fit shadow-2xs hover:border-neutral-400"
+            >
+              <span className="w-2 h-2 rounded-full bg-neutral-400" aria-hidden="true" />
+              <span>System status</span>
+            </Link>
 
           </div>
 

@@ -108,7 +108,7 @@ export default async function ManageCoursesPage({
                 <div className="h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-[#ece9fd]">
                   {safeImageUrl(course.thumbnail) && (
                     // eslint-disable-next-line @next/next/no-img-element -- miniature externe ou /media de l'API
-                    <img src={safeImageUrl(course.thumbnail)!} alt="" className="h-full w-full object-cover" />
+                    <img src={safeImageUrl(course.thumbnail)!} alt={course.title} className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className="min-w-0">

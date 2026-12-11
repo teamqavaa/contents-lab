@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react"
 import LabWorkspace from "@/components/lab/lab-workspace"
 import { getLab } from "@/actions/lab-sessions"
 import { requireLabSession } from "@/lib/lab/session"
+import { PAGE_DESCRIPTIONS } from "@/lib/seo"
 
 export async function generateMetadata({
   params,
@@ -14,8 +15,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { labSlug } = await params
   const result = await getLab(labSlug)
-  if (!result.ok) return { title: "Practice Lab" }
-  return { title: result.lab.title }
+  if (!result.ok) return { title: "Practice lab" }
+  const title = `${result.lab.title} · Practice lab`
+  // Page réservée aux connectés (requireLabSession) : titre propre, pas d'indexation
+  return { title, description: PAGE_DESCRIPTIONS.labs, robots: { index: false, follow: false } }
 }
 
 export default async function LabPage({

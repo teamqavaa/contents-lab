@@ -106,6 +106,16 @@ Un brouillon reste visible par son auteur et les admins, avec un badge *Draft ·
 - Politique de remboursement : `lib/refundPolicy.ts` (30 jours, `support@learn2ignite.com`), page `/refund-policy`,
   rappel sur la carte d'achat du cours (`PurchaseCard.tsx`), la page de paiement et le pied de page.
 
+## SEO, pages légales et statut
+
+- `app/robots.ts` (`/robots.txt`) et `app/sitemap.ts` (`/sitemap.xml`, pages fixes + `/courses/<slug>` et
+  `/career-tracks/<slug>` des cours publiés). URL canonique : `SITE_URL` (`lib/seo.ts`, défaut learn2ignite.com).
+- Aperçus de partage : `metadataBase`, `openGraph`, `twitter` dans `app/layout.tsx` ; image par défaut générée par
+  `app/opengraph-image.tsx` ; pages cours et learning path : `shareMetadata()` (`lib/seo.ts`) avec la miniature.
+- Pages légales (brouillons à faire relire) : `/privacy`, `/terms`, `/refund-policy` (`components/legal/LegalPage.tsx`),
+  liées dans le pied de page.
+- `/status` : contrôle en direct du SSO et de courses-api (`lib/status.ts`) ; le badge du pied de page y mène.
+
 ## Header du site (`components/header/`)
 
 - `navigation.ts` : onglets (*Home*, *Browse Courses*, *Explore Careers*) et liens du menu utilisateur.
