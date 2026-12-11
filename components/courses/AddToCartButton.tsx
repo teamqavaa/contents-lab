@@ -70,8 +70,8 @@ export default function AddToCartButton({
       const result = await addToCartAction(courseId);
 
       const errorMessage = typeof result.error === 'string' ? result.error.toLowerCase() : '';
-      const isAlreadyEnrolled = errorMessage.includes('déjà inscrit') || errorMessage.includes('already enrolled');
-      const isAlreadyInCart = errorMessage.includes('déjà dans votre panier') || errorMessage.includes('already in your cart');
+      const isAlreadyEnrolled = errorMessage.includes('already enrolled');
+      const isAlreadyInCart = (errorMessage.includes('already in cart') || errorMessage.includes('already in your cart'));
 
       if (result.success || isAlreadyInCart) {
         setIsAdded(true);
@@ -79,7 +79,7 @@ export default function AddToCartButton({
       } else if (isAlreadyEnrolled) {
         setIsEnrolled(true);
       } else {
-        if (errorMessage.includes('access token manquant') || errorMessage.includes('missing access token')) {
+        if (errorMessage.includes('missing access token') || errorMessage.includes('authentication credentials')) {
           setShowAuthModal(true);
         } else {
           console.error('Failed to add to cart:', result.error);
