@@ -8,6 +8,7 @@ import {
   SECURE_COOKIES,
   SSO_FRONT_URL,
   getSsoClient,
+  returnPathFromReferer,
   safeInternalPath,
 } from "@/lib/sso";
 
@@ -31,8 +32,10 @@ export async function GET(request: Request) {
   };
   cookieStore.set(PKCE_COOKIES.verifier, verifier, tmpCookie);
   cookieStore.set(PKCE_COOKIES.state, state, tmpCookie);
-  // Page à rouvrir après la connexion (posée par proxy.ts via ?redirect=)
-  cookieStore.set(PKCE_COOKIES.redirectAfter, safeInternalPath(searchParams.get("redirect")), tmpCookie);
+  // Page à rouvrir après la connexion : ?redirect= (proxy.ts, favoris…), sinon la page d'où vient
+  // l'utilisateur (liens « Log in » / « Sign up » du header, du pied de page, de la page 404…)
+  const returnTo = searchParams.get("redirect") || returnPathFromReferer(request.headers);
+  cookieStore.set(PKCE_COOKIES.redirectAfter, safeInternalPath(returnTo), tmpCookie);
 
   // 3. Redirection vers la page de connexion du front SSO ("/" = seule route publique)
   // Le client et la redirect_uri viennent de la configuration du domaine visité (lib/sso.ts) :
