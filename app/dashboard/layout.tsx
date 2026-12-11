@@ -4,6 +4,7 @@ import { getMyProfile } from '@/actions/settings';
 import { getConnectedUser } from '@/actions/user';
 import Sidebar from '@/components/dashboard/Sidebar';
 import Topbar from '@/components/dashboard/Topbar';
+import VerifyEmailBanner from '@/components/dashboard/VerifyEmailBanner';
 import { canManageCourses } from '@/lib/roles';
 
 export const metadata: Metadata = {
@@ -19,12 +20,16 @@ export const metadata: Metadata = {
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [user, profile] = await Promise.all([getConnectedUser(), getMyProfile()]);
   const canManage = canManageCourses(user);
+  // Compte créé par téléphone : adresse technique en .local, rien à vérifier
+  const needsVerification =
+    user?.email_verified === false && Boolean(user.email) && !user.email.endsWith('.local');
 
   return (
     <div className="flex min-h-screen w-full bg-[#f5f5fa]">
       <Sidebar canManage={canManage} />
       <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
         <Topbar name={user?.name} email={user?.email} avatarUrl={profile?.avatar} canManage={canManage} />
+        {needsVerification && <VerifyEmailBanner email={user.email} />}
         {children}
       </main>
     </div>

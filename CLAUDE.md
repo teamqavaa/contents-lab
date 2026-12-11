@@ -223,6 +223,10 @@ components/dashboard/
 └── mappers.ts            # Enrollment → props de CourseCard, lien de reprise
 ```
 
+Bandeau **email non vérifié** (`VerifyEmailBanner.tsx`, dans `layout.tsx`) : affiché si le SSO renvoie
+`email_verified: false` (sauf adresse technique `.local`) ; *Resend email* → `resendVerificationEmailAction`
+(`actions/user.ts`, SSO `POST /api/auth/email/verify/resend/`, 1 envoi / minute, `detail` de l'API affiché en cas d'échec).
+
 Sections volontairement absentes de la maquette d'origine : *Your mentor*, *Your lesson*, *Friends*
 et l'icône de messagerie.
 
