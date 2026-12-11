@@ -262,7 +262,9 @@ que les labs publiés (voir *Labs : accès et libre pratique*). Routes API : voi
 
 ## Dashboard (`/dashboard`)
 
-Page d'arrivée après la connexion SSO (`safeInternalPath` redirige vers `/dashboard` par défaut).
+Page d'arrivée après la connexion SSO quand on ne vient d'aucune page du site. Sinon `/api/auth/login` renvoie
+vers `?redirect=` ou, à défaut, la page d'origine (`returnPathFromReferer`, `lib/sso.ts`, Referer du même site,
+hors `/api/`) ; `safeInternalPath` refuse tout chemin externe.
 
 ```
 app/dashboard/

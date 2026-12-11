@@ -55,12 +55,32 @@ const LIVE_SSO_CLIENT: SsoClient = {
  * Seule une égalité exacte avec le domaine live change la configuration.
  */
 export function getSsoClient(requestHeaders: Pick<Headers, "get">): SsoClient {
+  return requestHost(requestHeaders).replace(/:\d+$/, "") === LIVE_HOST ? LIVE_SSO_CLIENT : DEFAULT_SSO_CLIENT;
+}
+
+/** Hôte public de la requête (avec le port éventuel), en minuscules. */
+function requestHost(requestHeaders: Pick<Headers, "get">): string {
   const forwardedHost = requestHeaders.get("x-forwarded-host")?.split(",")[0];
-  const host = (forwardedHost || requestHeaders.get("host") || "")
-    .trim()
-    .toLowerCase()
-    .replace(/:\d+$/, "");
-  return host === LIVE_HOST ? LIVE_SSO_CLIENT : DEFAULT_SSO_CLIENT;
+  return (forwardedHost || requestHeaders.get("host") || "").trim().toLowerCase();
+}
+
+/**
+ * Page à rouvrir après la connexion quand le lien « Log in » ne donne pas de ?redirect= :
+ * la page d'où vient l'utilisateur (en-tête Referer), seulement si elle est sur ce site et n'est
+ * pas une route /api/. Sinon null (le callback mène alors au dashboard).
+ */
+export function returnPathFromReferer(requestHeaders: Pick<Headers, "get">): string | null {
+  const referer = requestHeaders.get("referer");
+  const host = requestHost(requestHeaders);
+  if (!referer || !host) return null;
+  try {
+    const url = new URL(referer);
+    if (url.host.toLowerCase() !== host || url.pathname.startsWith("/api/")) return null;
+    const path = `${url.pathname}${url.search}`;
+    return safeInternalPath(path, "") || null;
+  } catch {
+    return null;
+  }
 }
 
 export const SECURE_COOKIES = process.env.NODE_ENV === "production";
