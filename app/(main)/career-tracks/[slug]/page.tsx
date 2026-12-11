@@ -10,7 +10,7 @@ import AddToCartButton from '@/components/courses/AddToCartButton';
 import { resumeHref } from '@/components/dashboard/mappers';
 import { courseTotals, moduleMinutes, publishedModules } from '@/lib/curriculum';
 import { capitalize, formatMinutes, plural } from '@/lib/format';
-import { trackDescription } from '@/lib/seo';
+import { shareMetadata, trackDescription } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,9 +19,12 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const course = await getPublishedCourse((await params).slug);
   if (!course) return { title: 'Learning path' };
+  const title = `${course.title} · Learning path`;
+  const description = trackDescription(course, courseTotals(course));
   return {
-    title: `${course.title} · Learning path`,
-    description: trackDescription(course, courseTotals(course)),
+    title,
+    description,
+    ...shareMetadata({ title, description, path: `/career-tracks/${course.slug}`, image: course.thumbnail }),
   };
 }
 

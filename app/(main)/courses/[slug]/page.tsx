@@ -15,7 +15,7 @@ import { courseTotals, publishedModules } from "@/lib/curriculum";
 import { capitalize, formatMinutes, plural } from "@/lib/format";
 import { getInitials } from "@/lib/initials";
 import { toVideoSource } from "@/lib/video";
-import { courseDescription } from "@/lib/seo";
+import { courseDescription, shareMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     ? {
         title: course.title,
         description: courseDescription(course, courseTotals(course)),
+        ...shareMetadata({
+          title: course.title,
+          description: courseDescription(course, courseTotals(course)),
+          path: `/courses/${course.slug}`,
+          image: course.thumbnail,
+        }),
       }
     : { title: "Course not found" };
 }
