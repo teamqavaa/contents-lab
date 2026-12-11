@@ -23,13 +23,20 @@ type ApiLab = {
   language: Language
   status: string
   difficulty: Lab["difficulty"]
+  starter_code?: string | null
   objectives: ApiObjective[]
 }
+
+/** Lab sans étape (libre pratique) : une seule étape ouverte, avec la description et le code de départ du lab. */
+const PRACTICE_STEP_TITLE = "Free practice"
+const PRACTICE_STEP_CONTENT =
+  "This lab has no guided steps: write and run any code you like. Your work is saved automatically."
+
 
 const UNAUTHORIZED_MESSAGE = "Your session has expired. Please sign in again."
 
 function toLab(apiLab: ApiLab): Lab {
-  const steps: LabStep[] = apiLab.objectives
+  const steps: LabStep[] = (apiLab.objectives ?? [])
     .slice()
     .sort((a, b) => a.order - b.order)
     .map((objective) => ({
@@ -40,6 +47,16 @@ function toLab(apiLab: ApiLab): Lab {
       hint: objective.hint,
       starterCode: objective.starter_code || null,
     }))
+  if (steps.length === 0) {
+    steps.push({
+      id: `${apiLab.id}-practice`,
+      order: 1,
+      title: PRACTICE_STEP_TITLE,
+      content: apiLab.description?.trim() || PRACTICE_STEP_CONTENT,
+      hint: null,
+      starterCode: apiLab.starter_code || null,
+    })
+  }
 
   return {
     id: apiLab.id,
@@ -197,7 +214,13 @@ export async function sendLabHeartbeat(labId: string): Promise<{ ok: boolean }> 
 
 export type GetLabResult =
   | { ok: true; lab: Lab }
-  | { ok: false; status: number; message: string }
+  | {
+      ok: false
+      status: number
+      message: string
+      /** Lab d'un cours non suivi (403 enrollment_required) : cours à rejoindre */
+      course?: { slug: string; title: string }
+    }
 
 export async function getLab(labRef: string): Promise<GetLabResult> {
   try {
@@ -207,6 +230,15 @@ export async function getLab(labRef: string): Promise<GetLabResult> {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 403 && data?.code === "enrollment_required") {
+        return {
+          ok: false,
+          status: 403,
+          message: String(data.detail || "This lab is part of a course: enrol in the course to open it."),
+          course: data.course ? { slug: String(data.course), title: String(data.course_title || "") } : undefined,
+        }
+      }
       return {
         ok: false,
         status: res.status,
@@ -231,14 +263,18 @@ export type GetLabsResult =
 /** `timeoutMs` : au-delà, échec (la page s'affiche sans attendre une API lente). */
 export async function getLabs(timeoutMs?: number): Promise<GetLabsResult> {
   try {
+    // Token envoyé s'il existe : les labs d'un cours ne sont listés qu'à ses inscrits
+    const token = await accessToken()
     const res = await publicFetch(`/api/labs/`, {
       signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) {
       return { ok: false, message: `Lab list failed (status ${res.status})` }
     }
     const apiLabs: ApiLab[] = await res.json()
-    return { ok: true, labs: apiLabs.map(toLab) }
+    // Listes publiques : labs publiés seulement (avec le token, un admin recevrait aussi les brouillons)
+    return { ok: true, labs: apiLabs.filter((lab) => lab.status === "published").map(toLab) }
   } catch (err) {
     return {
       ok: false,

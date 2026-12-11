@@ -239,6 +239,17 @@ la session a expiré), puis celle du serveur si elle est plus récente (autre ap
 Exécution : code vide refusé, sortie tronquée à 20 000 caractères, Piston indisponible → message
 *Code execution is temporarily unavailable…*. `/dashboard/labs` affiche le statut (`getMyLabProgress`, `/api/progress/`).
 
+## Labs : accès et libre pratique
+
+- **Lab d'un cours** (utilisé par une leçon LAB) : réservé aux inscrits du cours (courses-api). `getLab` renvoie
+  alors `status 403` + `course` : `/labs/<slug>` affiche *This lab is part of a course* et *View the course*.
+- `getLabs()` envoie le token s'il existe (les labs d'un cours suivi apparaissent dans *My labs*) mais ne garde
+  que les labs **publiés** (un admin recevrait aussi les brouillons).
+- **Lab sans étape** = libre pratique : `toLab` (`actions/lab-sessions.ts`) crée une étape *Free practice* avec la
+  description et le code de départ du lab.
+- Titre de lab unique (insensible à la casse) : erreur de l'API affichée sous le champ.
+- `readErrors` (`lib/manageApi.ts`) : message « Title: … » (libellé lisible), erreurs imbriquées lues.
+
 ## Gestion des labs (`/dashboard/manage-labs`)
 
 Onglet *Manage labs* visible si `canManageLabs(user)` (= `canManageCourses`). Admin (rôle admin /
@@ -246,8 +257,8 @@ superadmin / superuser, `is_staff`, `is_superuser`) : tous les labs, publier / d
 Instructeur : seulement ses labs, *Submit for review*. Étudiant : `/dashboard/labs` et `/labs/<slug>`
 (labs publiés). Formulaire : infos du lab, compétences (`GET /api/skills/`), étapes ordonnées
 (titre, consignes, indice, code de départ). *Preview* ouvre `/labs/<slug>` : `getLab` envoie le token,
-donc l'auteur et les admins voient un brouillon. `getLabs()` (accueil, *My Labs*) reste public :
-uniquement les labs publiés. Routes API : voir le `CLAUDE.md` de courses-api.
+donc l'auteur et les admins voient un brouillon. `getLabs()` (accueil, *My Labs*) ne garde
+que les labs publiés (voir *Labs : accès et libre pratique*). Routes API : voir le `CLAUDE.md` de courses-api.
 
 ## Dashboard (`/dashboard`)
 
@@ -347,4 +358,4 @@ npm run build     # vérifie les types et génère le build standalone (Dockerfi
 npx eslint <fichiers>
 ```
 
-`next.config.ts` : `serverActions.bodySizeLimit = 5mb` pour l'upload de l'avatar.
+`next.config.ts` : `serverActions.bodySizeLimit = 11mb` (avatar, miniatures, pièces jointes de 10 MB).
