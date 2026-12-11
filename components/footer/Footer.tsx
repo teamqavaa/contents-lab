@@ -32,6 +32,7 @@ const FOOTER_COLUMNS: { title: string; links: FooterLinkProps[] }[] = [
       { label: 'Log in', href: LOGIN_URL, native: true },
       { label: 'Dashboard', href: '/dashboard' },
       { label: 'Settings', href: '/dashboard/settings' },
+      { label: 'Refund policy', href: '/refund-policy' },
     ],
   },
   {

@@ -8,6 +8,7 @@ import AddToCartButton from '@/components/courses/AddToCartButton';
 import { courseTotals } from '@/lib/curriculum';
 import { formatMinutes, plural } from '@/lib/format';
 import { coursePricing, formatPrice } from '@/lib/price';
+import { REFUND_POLICY_PATH, REFUND_POLICY_SUMMARY } from '@/lib/refundPolicy';
 
 
 export default async function PurchaseCard({ course }: { course: CourseDetails }) {
@@ -47,6 +48,10 @@ export default async function PurchaseCard({ course }: { course: CourseDetails }
             )}
           </p>
           <p className="mt-1 text-sm text-neutral-500">One-time payment, full access to the course content.</p>
+          <p className="mt-1 text-xs text-neutral-500">
+            {REFUND_POLICY_SUMMARY}{' '}
+            <Link href={REFUND_POLICY_PATH} className="font-semibold underline">Refund policy</Link>
+          </p>
         </div>
       )}
 

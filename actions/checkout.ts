@@ -79,7 +79,7 @@ export async function initiatePayment(formData: FormData) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Cookie: `access_token=${accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
         order_id: orderId,
@@ -88,10 +88,17 @@ export async function initiatePayment(formData: FormData) {
       cache: "no-store",
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+
+    // Commande déjà payée (double clic, retour arrière, second onglet) : rien n'est facturé deux fois,
+    // on affiche la confirmation de la commande au lieu d'une erreur
+    if (res.status === 409 && data.code === "already_paid") {
+      redirect(`/qavaa?order_id=${encodeURIComponent(String(orderId))}`);
+    }
 
     if (!res.ok) {
-      throw new Error(data.detail || "Failed to initialize payment.");
+      const fieldError = Object.values(data).flat().find((value) => typeof value === "string");
+      throw new Error(data.detail || fieldError || "Failed to initialize payment.");
     }
 
     const target: unknown = data.client_secret;
