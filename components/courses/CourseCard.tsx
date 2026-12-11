@@ -134,13 +134,14 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
             </Link>
           </div>
         ) : (
-          <div className="mt-auto pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col">
+          <div className="mt-auto pt-3 border-t border-neutral-100 flex flex-col gap-3">
+            {/* Prix sur une ligne, boutons sur la suivante : même disposition sur toutes les cartes */}
+            <div className="flex min-h-6 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-lg font-extrabold text-neutral-900 leading-none">
                 {formatPrice(price, { free: true })}
               </span>
               {originalPrice && (
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold">
+                <span className="flex items-center gap-1.5 text-xs font-semibold">
                   <span className="text-neutral-400 line-through">{formatPrice(originalPrice)}</span>
                   {percentOff && <span className="text-emerald-700">-{percentOff}%</span>}
                 </span>
