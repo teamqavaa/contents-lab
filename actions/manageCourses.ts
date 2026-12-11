@@ -37,6 +37,8 @@ export interface ActionResult {
   ok: boolean;
   message: string;
   errors?: Record<string, string>;
+  /** Cours enregistré : miniature retenue par l'API (URL du fichier envoyé ou URL saisie) */
+  thumbnail?: string | null;
 }
 
 const MANAGE_PATH = '/dashboard/manage-courses';
@@ -89,6 +91,11 @@ export async function saveCourseAction(_: ActionResult | null, formData: FormDat
     const value = formData.get(field);
     if (value !== null) values[field] = String(value).trim();
   }
+  // Cours gratuit : prix et remise à 0 (les champs de prix ne sont pas affichés)
+  if (formData.get('pricing') === 'free') {
+    values.price = '0';
+    values.discount_price = '0';
+  }
   if (!values.discount_price) values.discount_price = '0';
   if (!values.status) delete values.status;
   const thumbnailUrl = String(formData.get('thumbnail') || '').trim();
@@ -113,7 +120,7 @@ export async function saveCourseAction(_: ActionResult | null, formData: FormDat
   const saved = response.data as { slug: string };
   if (!slug) redirect(`${MANAGE_PATH}/${saved.slug}?created=1`);
   if (saved.slug !== slug) redirect(`${MANAGE_PATH}/${saved.slug}`);
-  return { ok: true, message: 'Course saved.' };
+  return { ok: true, message: 'Course saved.', thumbnail: (saved as { thumbnail?: string | null }).thumbnail ?? null };
 }
 
 export async function deleteCourseAction(slug: string): Promise<ActionResult> {
@@ -246,4 +253,62 @@ export async function getLessonLabOptions(): Promise<LessonLabOption[]> {
     }
   }
   return [...options.values()].sort((a, b) => a.title.localeCompare(b.title));
+}
+
+// ---------------------------------------------------------------------------
+// Ordre des modules et des leçons (flèches de l'éditeur de programme)
+// ---------------------------------------------------------------------------
+
+export async function reorderModulesAction(courseSlug: string, ids: string[]): Promise<ActionResult> {
+  const response = await apiCall(`/api/courses/${encodeURIComponent(courseSlug)}/reorder-modules/`, {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
+  revalidatePath(MANAGE_PATH, 'layout');
+  return result(response, 'Module order saved.');
+}
+
+export async function reorderLessonsAction(moduleId: string, ids: string[]): Promise<ActionResult> {
+  const response = await apiCall(`/api/modules/${encodeURIComponent(moduleId)}/reorder-lessons/`, {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
+  revalidatePath(MANAGE_PATH, 'layout');
+  return result(response, 'Lesson order saved.');
+}
+
+// ---------------------------------------------------------------------------
+// Pièces jointes d'une leçon (/api/resources/) : fichier stocké par courses-api ou lien externe
+// ---------------------------------------------------------------------------
+
+export async function addLessonResourceAction(formData: FormData): Promise<ActionResult> {
+  const lesson = String(formData.get('lesson') || '');
+  const title = String(formData.get('title') || '').trim();
+  const link = String(formData.get('external_url') || '').trim();
+  const file = formData.get('file');
+  const hasFile = file instanceof File && file.size > 0;
+  if (!lesson) return { ok: false, message: 'Save the lesson before adding attachments.' };
+  if (!title) return { ok: false, message: 'Give the attachment a title.', errors: { title: 'This field is required.' } };
+  if (!hasFile && !link) return { ok: false, message: 'Choose a file or enter a link.' };
+
+  let body: BodyInit;
+  if (hasFile) {
+    const multipart = new FormData();
+    multipart.append('lesson', lesson);
+    multipart.append('title', title);
+    multipart.append('is_published', 'true');
+    multipart.append('file', file);
+    body = multipart;
+  } else {
+    body = JSON.stringify({ lesson, title, external_url: link, resource_type: 'EXTERNAL_LINK', is_published: true });
+  }
+  const response = await apiCall('/api/resources/', { method: 'POST', body });
+  revalidatePath(MANAGE_PATH, 'layout');
+  return result(response, 'Attachment added.');
+}
+
+export async function deleteResourceAction(id: string): Promise<ActionResult> {
+  const response = await apiCall(`/api/resources/${encodeURIComponent(id)}/`, { method: 'DELETE' });
+  revalidatePath(MANAGE_PATH, 'layout');
+  return result(response, 'Attachment deleted.');
 }

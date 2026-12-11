@@ -28,9 +28,9 @@ export default async function CourseLearnPage({ params }: LearnPageProps) {
   // 2. Vérifier si l'utilisateur est inscrit à ce cours
   const isEnrolled = checkUserEnrollment(enrolledCourses, slug);
 
-  // 3. Rediriger si non inscrit
+  // 3. Non inscrit : retour à la page du cours (achat ou inscription gratuite)
   if (!isEnrolled) {
-    redirect(`/course/${slug}`);
+    redirect(`/courses/${encodeURIComponent(slug)}`);
   }
 
   // 4. Charger les détails complets du cours et la progression de lecture de l'utilisateur

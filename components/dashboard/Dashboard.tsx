@@ -1,6 +1,7 @@
 import { getLearningStats, getMyEnrollments } from '@/actions/dashboard';
 import { getMyProfile } from '@/actions/settings';
 import { getConnectedUser } from '@/actions/user';
+import { canManageCourses } from '@/lib/roles';
 import ContinueWatching from './ContinueWatching';
 import CourseProgressChips from './CourseProgressChips';
 import HeroBanner from './HeroBanner';
@@ -20,7 +21,7 @@ export default async function Dashboard() {
       <div className="flex min-w-0 flex-col gap-6">
         <HeroBanner />
         <CourseProgressChips enrollments={enrollments} />
-        <ContinueWatching enrollments={enrollments} />
+        <ContinueWatching enrollments={enrollments} canManage={canManageCourses(user)} />
       </div>
 
       <aside className="min-w-0">

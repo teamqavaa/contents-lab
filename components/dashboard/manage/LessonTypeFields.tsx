@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { CatalogLesson } from '@/actions/catalog';
 import { getLessonLabOptions, type LessonLabOption } from '@/actions/manageCourses';
+import { LIMITS } from '@/lib/courseRules';
 import { inputClass } from './CourseForm';
 
 /**
@@ -49,6 +50,8 @@ export default function LessonTypeFields({ lesson }: { lesson?: CatalogLesson })
       {(type === 'ARTICLE' || type === 'DOCUMENT') && (
         <textarea
           name="content"
+          required
+          maxLength={LIMITS.lessonContent}
           rows={8}
           placeholder="Lesson text shown to learners (plain text or Markdown)"
           defaultValue={lesson?.content ?? ''}

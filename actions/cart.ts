@@ -3,6 +3,9 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 
+import { COURSES_API_URL } from '@/lib/coursesApi';
+import { apiCall, readErrors } from '@/lib/manageApi';
+
 export interface CartItem {
   id: string;
   course: string;
@@ -28,7 +31,8 @@ export interface CartResponse {
   updated_at: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_CART_API_URL || 'https://contents-lab-api-5jbnazjbya-ew.a.run.app';
+// Même URL que les autres appels à courses-api (lib/coursesApi.ts)
+const API_URL = COURSES_API_URL;
 
 export async function getMyEnrolledCourses() {
   const cookieStore = await cookies();
@@ -235,4 +239,18 @@ export async function removeFromCartAction(courseId: string) {
       error: "Network error or server unreachable.",
     };
   }
+}
+
+/**
+ * Inscription directe à un cours gratuit (courses-api POST /api/courses/<slug>/enroll/), sans panier ni paiement.
+ * `unauthorized` : le visiteur doit se connecter d'abord.
+ */
+export async function enrollFreeCourseAction(courseSlug: string): Promise<{ ok: boolean; message: string; unauthorized?: boolean }> {
+  const response = await apiCall(`/api/courses/${encodeURIComponent(courseSlug)}/enroll/`, { method: 'POST' });
+  if (response.status === 401 || response.status === 403) {
+    return { ok: false, unauthorized: true, message: 'Sign in to enrol in this course.' };
+  }
+  if (!response.ok) return { ok: false, message: readErrors(response.data).message };
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true, message: (response.data as { detail?: string })?.detail ?? 'You are enrolled in this course.' };
 }

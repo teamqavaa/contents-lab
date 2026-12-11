@@ -286,7 +286,8 @@ export default function CoursePlayerClient({ course, enrollment }: CoursePlayerC
   };
 
   const videoId = activeVideoUrl ? getYouTubeVideoId(activeVideoUrl) : null;
-  const currentResources = course.resources || [];
+  // Pièces jointes de la leçon ouverte, puis celles du cours entier
+  const currentResources = [...(activeLesson?.resources || []), ...(course.resources || [])];
 
   // Leçons texte, lab et quiz : elles remplacent la zone vidéo. Une leçon sans contenu texte ni quiz
   // rattaché (toutes les leçons existantes) garde exactement le rendu vidéo d'avant.
@@ -536,7 +537,9 @@ export default function CoursePlayerClient({ course, enrollment }: CoursePlayerC
                         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                           <h4 className="text-xs font-bold text-white truncate">{res.title}</h4>
                           <span className="text-[10px] text-neutral-400 truncate">
-                            {res.file_size_formatted || '94 KB'} • {res.description || res.external_url || 'Official Document'}
+                            {[res.resource_type !== 'EXTERNAL_LINK' && res.file_size_bytes ? res.file_size_formatted : null, res.description || (res.resource_type === 'EXTERNAL_LINK' ? res.external_url : null)]
+                              .filter(Boolean)
+                              .join(' • ') || (res.resource_type === 'EXTERNAL_LINK' ? 'Link' : 'Document')}
                           </span>
                         </div>
                       </div>
@@ -555,7 +558,7 @@ export default function CoursePlayerClient({ course, enrollment }: CoursePlayerC
                     </div>
                   ))
                 ) : (
-                  <div className="text-neutral-500 text-xs py-4">No resources available for this course at the moment.</div>
+                  <div className="text-neutral-500 text-xs py-4">No resources for this lesson.</div>
                 )}
               </div>
             </div>

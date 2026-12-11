@@ -48,11 +48,17 @@ export default async function PurchaseCard({ course }: { course: CourseDetails }
               </span>
             )}
           </p>
-          <p className="mt-1 text-sm text-neutral-500">One-time payment, full access to the course content.</p>
-          <p className="mt-1 text-xs text-neutral-500">
-            {REFUND_POLICY_SUMMARY}{' '}
-            <Link href={REFUND_POLICY_PATH} className="font-semibold underline">Refund policy</Link>
-          </p>
+          {current === 0 ? (
+            <p className="mt-1 text-sm text-neutral-500">Free course: enrol in one click, no payment needed.</p>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-neutral-500">One-time payment, full access to the course content.</p>
+              <p className="mt-1 text-xs text-neutral-500">
+                {REFUND_POLICY_SUMMARY}{' '}
+                <Link href={REFUND_POLICY_PATH} className="font-semibold underline">Refund policy</Link>
+              </p>
+            </>
+          )}
         </div>
       )}
 
@@ -61,6 +67,7 @@ export default async function PurchaseCard({ course }: { course: CourseDetails }
         courseSlug={course.slug}
         initialInCart={inCart}
         initialIsEnrolled={course.is_enrolled}
+        isFree={current === 0}
         size="lg"
         block
       />

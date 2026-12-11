@@ -1,4 +1,5 @@
 // app/(main)/career-tracks/[slug]/page.tsx — « learning path » d'un cours : ses modules dans l'ordre
+import { coursePricing } from '@/lib/price';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -172,7 +173,7 @@ export default async function LearningPathPage({ params }: Params) {
                       {enrollment.completed_lessons > 0 ? 'Continue the path' : 'Start the path'}
                     </Link>
                   ) : (
-                    <AddToCartButton courseId={course.id} courseSlug={course.slug} />
+                    <AddToCartButton courseId={course.id} courseSlug={course.slug} isFree={coursePricing(course).isFree} />
                   )}
                   <Link href={`/courses/${course.slug}`} className="text-sm text-neutral-300 underline underline-offset-4 hover:text-white">
                     View course details

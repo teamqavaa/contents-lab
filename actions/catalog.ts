@@ -30,6 +30,19 @@ export interface CatalogLesson {
   lab_details?: { id: string; slug: string; title: string; language: string } | null;
   /** Leçon QUIZ : id du quiz rattaché (facultatif) */
   quiz?: string | null;
+  /** Pièces jointes (documents stockés par courses-api ou liens externes) */
+  resources?: CatalogResource[];
+}
+
+export interface CatalogResource {
+  id: string;
+  title: string;
+  description?: string;
+  resource_type: string;
+  file: string | null;
+  external_url: string | null;
+  file_size_formatted?: string;
+  is_published: boolean;
 }
 
 export interface CatalogModule {

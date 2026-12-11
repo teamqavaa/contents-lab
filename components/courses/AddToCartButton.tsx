@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Loader2, ArrowRight, PlayCircle, X, LogIn, ShoppingCart } from 'lucide-react';
-import { addToCartAction, getCoursePurchaseStatus } from '@/actions/cart';
+import { useRouter } from 'next/navigation';
+import { Loader2, ArrowRight, PlayCircle, X, LogIn, ShoppingCart, GraduationCap } from 'lucide-react';
+import { addToCartAction, enrollFreeCourseAction, getCoursePurchaseStatus } from '@/actions/cart';
 
 interface AddToCartButtonProps {
   courseId: string;
@@ -11,6 +12,8 @@ interface AddToCartButtonProps {
   initialInCart?: boolean;
   initialIsEnrolled?: boolean;
   currentModuleSlug?: string;
+  /** Cours gratuit : inscription directe en un clic au lieu du panier */
+  isFree?: boolean;
   /** 'lg' + block : bouton principal pleine largeur (page détail d'un cours) */
   size?: 'sm' | 'lg';
   block?: boolean;
@@ -26,7 +29,10 @@ export default function AddToCartButton({
   currentModuleSlug,
   size = 'sm',
   block = false,
+  isFree = false,
 }: AddToCartButtonProps) {
+  const router = useRouter();
+  const [enrolError, setEnrolError] = useState<string | null>(null);
   const shape = `btn ${size === 'lg' ? 'btn-lg' : 'btn-sm'} ${block ? 'btn-block' : ''}`;
   const icon = size === 'lg' ? 'w-4 h-4' : 'w-3.5 h-3.5';
   const [isAdding, setIsAdding] = useState(false);
@@ -92,6 +98,21 @@ export default function AddToCartButton({
     }
   };
 
+  const handleEnrolFree = async () => {
+    setIsAdding(true);
+    setEnrolError(null);
+    const result = await enrollFreeCourseAction(courseSlug || fetchedSlug || '');
+    if (result.ok) {
+      setIsEnrolled(true);
+      router.push(`/course/${courseSlug || fetchedSlug}/learn`);
+    } else if (result.unauthorized) {
+      setShowAuthModal(true);
+    } else {
+      setEnrolError(result.message);
+    }
+    setIsAdding(false);
+  };
+
   const safeSlug = courseSlug || fetchedSlug || 'unknown-course';
   const basePath = `/course/${safeSlug}/learn`;
   const courseLearnLink = currentModuleSlug ? `${basePath}#${currentModuleSlug}` : basePath;
@@ -115,6 +136,11 @@ export default function AddToCartButton({
           <PlayCircle className={icon} />
           <span>Go to course</span>
         </Link>
+      ) : isFree ? (
+        <button type="button" disabled={isAdding} onClick={handleEnrolFree} className={`${shape} btn-primary`}>
+          {isAdding ? <Loader2 className={`${icon} animate-spin`} /> : <GraduationCap className={icon} />}
+          <span>{isAdding ? 'Enrolling...' : 'Enrol for free'}</span>
+        </button>
       ) : isAdded ? (
         <Link
           href="/carts"
@@ -144,6 +170,8 @@ export default function AddToCartButton({
         </button>
       )}
 
+      {enrolError && <p role="alert" className="text-xs text-red-600">{enrolError}</p>}
+
       {showAuthModal && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-white rounded-3xl shadow-xl border border-neutral-100 max-w-sm w-full p-6 flex flex-col gap-4 relative">
@@ -164,7 +192,9 @@ export default function AddToCartButton({
                 Sign in required
               </h3>
               <p className="text-xs text-neutral-500 leading-relaxed">
-                You must be signed in to your account to add courses to your cart.
+                {isFree
+                  ? 'You must be signed in to your account to enrol in this course.'
+                  : 'You must be signed in to your account to add courses to your cart.'}
               </p>
             </div>
 
