@@ -148,7 +148,7 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2">
               <AddToCartButton courseId={id} initialInCart={initialInCart} courseSlug={course.slug} />
               <Link href={careerPath} className="btn btn-secondary btn-sm">
                 Details
