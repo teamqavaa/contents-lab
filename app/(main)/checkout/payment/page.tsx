@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { coursePricing, formatPrice } from "@/lib/price";
+import { REFUND_POLICY_PATH, REFUND_POLICY_SUMMARY } from "@/lib/refundPolicy";
 
 interface OrderItem {
   id: string;
@@ -53,11 +54,22 @@ export default async function PaymentPage({ searchParams }: PageProps) {
 
   const order: {
     id: string;
+    status?: string;
     items: OrderItem[];
     total_amount: string;
     discount_amount?: string;
     discount_code_snapshot?: string;
   } = await res.json();
+
+  // Commande déjà payée (retour arrière, lien rouvert) : confirmation, jamais un second paiement
+  if (order.status === "PAID") {
+    redirect(`/qavaa?order_id=${order.id}`);
+  }
+  if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+    redirect("/carts");
+  }
+  // Paiement refusé ou annulé chez le prestataire : la commande peut être retentée (courses-api)
+  const previousAttemptFailed = order.status === "FAILED";
 
   return (
     <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 relative">
@@ -126,7 +138,27 @@ export default async function PaymentPage({ searchParams }: PageProps) {
           {/* Colonne de droite : Méthodes de paiement et Bouton */}
           <div className="flex flex-col gap-6">
             {/* Formulaire de paiement contenant le bouton */}
+            {previousAttemptFailed && (
+              <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Your previous payment was declined or cancelled. You have not been charged and you are not enrolled.
+                You can try again below.
+              </div>
+            )}
             <PaymentForm orderId={order.id} />
+            <div className="flex flex-col gap-2 text-xs text-neutral-500">
+              <p>
+                You are charged once per order, even if you click <em>Pay Now</em> more than once.
+              </p>
+              <p>
+                {REFUND_POLICY_SUMMARY}{" "}
+                <Link href={REFUND_POLICY_PATH} className="font-semibold text-neutral-700 underline">
+                  Refund policy
+                </Link>
+              </p>
+              <Link href="/carts" className="font-semibold text-neutral-700 underline">
+                Cancel and return to cart
+              </Link>
+            </div>
           </div>
         </div>
       </div>

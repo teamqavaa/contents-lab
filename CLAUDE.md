@@ -96,6 +96,16 @@ note, apprenants, formateur, date de mise à jour, langue), vidéo de présentat
 `actions/courseDetail.ts` ne contient plus aucune valeur inventée : un champ vide est masqué.
 Un brouillon reste visible par son auteur et les admins, avec un badge *Draft · only visible to you*.
 
+## Paiement et politique de remboursement
+
+- `/checkout/payment` : commande `PAID` → redirection vers la confirmation `/qavaa?order_id=` ; `CANCELLED` /
+  `REFUNDED` → `/carts` ; `FAILED` → message « declined or cancelled, not charged », nouvel essai possible.
+  Lien *Cancel and return to cart*.
+- Double clic sur *Pay Now* : verrou `useRef` dans `PaymentFormClient.tsx` ; l'API refuse de toute façon un second
+  paiement (`409 already_paid`), et `initiatePayment` (`actions/checkout.ts`) redirige alors vers la confirmation.
+- Politique de remboursement : `lib/refundPolicy.ts` (30 jours, `support@learn2ignite.com`), page `/refund-policy`,
+  rappel sur la carte d'achat du cours (`PurchaseCard.tsx`), la page de paiement et le pied de page.
+
 ## Header du site (`components/header/`)
 
 - `navigation.ts` : onglets (*Home*, *Browse Courses*, *Explore Careers*) et liens du menu utilisateur.
