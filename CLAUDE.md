@@ -207,6 +207,21 @@ lisibles via `lib/quizErrors.ts`. Les droits restent vérifiés par courses-api.
 (`[slug]/page.tsx` = `CourseForm` + `CurriculumEditor`). Un cours déjà commandé ne peut pas être
 supprimé (409) : le passer en brouillon.
 
+## Catalogue `/courses` (onglets)
+
+`CourseExplorer.tsx` : *Discover* = cours non suivis, *All courses* = catalogue, *Favorites* = cœurs (courses-api),
+*In progress* = inscriptions non terminées (`getMyEnrollments`). Un cours suivi montre sa progression et
+*Start / Continue / Review* au lieu du prix. Chaque onglet vide a son message (visiteur → *Log in*).
+La page d'un cours a aussi un bouton favori (`details/FavoriteButton.tsx`, même hook `useFavorites`).
+
+## Labs : sauvegarde et exécution
+
+`lab-workspace.tsx` enregistre l'espace de travail complet (code par étape, statut des étapes, indices) dans
+`localStorage` **et** dans courses-api (`workspace` de la session). Au chargement : copie locale d'abord (même si
+la session a expiré), puis celle du serveur si elle est plus récente (autre appareil, reconnexion).
+Exécution : code vide refusé, sortie tronquée à 20 000 caractères, Piston indisponible → message
+*Code execution is temporarily unavailable…*. `/dashboard/labs` affiche le statut (`getMyLabProgress`, `/api/progress/`).
+
 ## Gestion des labs (`/dashboard/manage-labs`)
 
 Onglet *Manage labs* visible si `canManageLabs(user)` (= `canManageCourses`). Admin (rôle admin /

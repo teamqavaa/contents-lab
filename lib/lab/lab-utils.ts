@@ -18,7 +18,7 @@ export function translateRunError(result: RunError): string {
       message = "Execution timed out. Try simplifying your code or check for infinite loops."
       break
     case "piston_unreachable":
-      message = "Code execution service is unavailable. Please try again shortly."
+      message = "Code execution is temporarily unavailable. Your code is saved: keep working and run it later."
       break
     case "network":
       message = "Network error — check your connection and make sure the server is running."

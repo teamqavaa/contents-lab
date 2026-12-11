@@ -79,6 +79,7 @@ beforeEach(() => {
   getLabSession.mockReset().mockResolvedValue({
     ok: true,
     currentCode: null,
+    workspace: {},
     status: "in_progress",
     lastActiveAt: null,
   })
@@ -108,7 +109,9 @@ describe("LabWorkspace autosave", () => {
       expect(saveLabSession).toHaveBeenCalledTimes(1)
       expect(saveLabSession).toHaveBeenCalledWith(
         testLabs[0].id,
-        expect.stringContaining("print(1)")
+        expect.stringContaining("print(1)"),
+        undefined,
+        expect.objectContaining({ code_by_step: expect.any(Object) })
       )
     } finally {
       vi.useRealTimers()
@@ -131,7 +134,9 @@ describe("LabWorkspace autosave", () => {
     expect(saveLabSession).toHaveBeenCalledTimes(1)
     expect(saveLabSession).toHaveBeenCalledWith(
       testLabs[0].id,
-      expect.stringContaining("print(2)")
+      expect.stringContaining("print(2)"),
+      undefined,
+      expect.objectContaining({ code_by_step: expect.any(Object) })
     )
   })
 })
@@ -270,5 +275,56 @@ describe("LabWorkspace per-step code", () => {
     expect(screen.getByLabelText("editor")).toHaveValue(
       testLabs[0].steps[0].starterCode
     )
+  })
+})
+describe("LabWorkspace restore", () => {
+  const lab = testLabs[0]
+  const firstStep = lab.steps[0].id
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("restores the copy saved on this device even when the session cannot be loaded", async () => {
+    window.localStorage.setItem(`lab:${lab.id}:code`, JSON.stringify({ [firstStep]: "print('local')" }))
+    getLabSession.mockResolvedValue({ ok: false, message: "expired", unauthorized: true })
+
+    await renderWorkspace()
+
+    expect((screen.getByLabelText("editor") as HTMLTextAreaElement).value).toBe("print('local')")
+  })
+
+  it("restores the server workspace when it is newer than the local copy (another device)", async () => {
+    window.localStorage.setItem(`lab:${lab.id}:code`, JSON.stringify({ [firstStep]: "print('old')" }))
+    window.localStorage.setItem(`lab:${lab.id}:savedAt`, "2026-01-01T00:00:00Z")
+    getLabSession.mockResolvedValue({
+      ok: true,
+      currentCode: "print('server')",
+      workspace: { code_by_step: { [firstStep]: "print('server')" } },
+      status: "active",
+      lastActiveAt: "2026-06-01T00:00:00Z",
+    })
+
+    await renderWorkspace()
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("editor") as HTMLTextAreaElement).value).toBe("print('server')")
+    )
+  })
+
+  it("keeps the local copy when it is newer than the server workspace", async () => {
+    window.localStorage.setItem(`lab:${lab.id}:code`, JSON.stringify({ [firstStep]: "print('newer local')" }))
+    window.localStorage.setItem(`lab:${lab.id}:savedAt`, "2026-06-02T00:00:00Z")
+    getLabSession.mockResolvedValue({
+      ok: true,
+      currentCode: "print('server')",
+      workspace: { code_by_step: { [firstStep]: "print('server')" } },
+      status: "active",
+      lastActiveAt: "2026-06-01T00:00:00Z",
+    })
+
+    await renderWorkspace()
+
+    expect((screen.getByLabelText("editor") as HTMLTextAreaElement).value).toBe("print('newer local')")
   })
 })

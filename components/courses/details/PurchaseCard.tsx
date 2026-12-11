@@ -5,6 +5,7 @@ import { Award, Download, FileText, MonitorSmartphone, PlayCircle, Route, Square
 import { getMyCart } from '@/actions/cart';
 import type { CourseDetails } from '@/actions/courseDetail';
 import AddToCartButton from '@/components/courses/AddToCartButton';
+import FavoriteButton from '@/components/courses/details/FavoriteButton';
 import { courseTotals } from '@/lib/curriculum';
 import { formatMinutes, plural } from '@/lib/format';
 import { coursePricing, formatPrice } from '@/lib/price';
@@ -63,6 +64,7 @@ export default async function PurchaseCard({ course }: { course: CourseDetails }
         size="lg"
         block
       />
+      <FavoriteButton courseId={course.id} />
 
       <div className="border-t border-neutral-100 pt-4">
         <p className="text-sm font-bold text-neutral-900">This course includes</p>

@@ -4,15 +4,31 @@ import { useState, useMemo, useEffect } from 'react';
 import CourseCard, { CourseItem } from './CourseCard';
 import FilterSidebar, { FilterState } from './FilterSidebar';
 import { getPopularCourses } from '@/actions/courses';
+import { getMyEnrollments } from '@/actions/dashboard';
+import { LOGIN_URL } from '@/components/header/navigation';
 import { safeImageUrl } from '@/lib/media';
 import { useFavorites } from '@/lib/useFavorites';
+import { useSessionUser } from '@/lib/useSessionUser';
+
+type Tab = 'Discover' | 'All courses' | 'Favorites' | 'In progress';
+
+// Onglets : Discover = cours auxquels l'apprenant n'est pas inscrit (les mieux notés d'abord),
+// All courses = tout le catalogue, Favorites = cœurs enregistrés (courses-api),
+// In progress = inscriptions non terminées (courses-api /api/enrollments/).
+const TAB_TITLES: Record<Tab, string> = {
+  Discover: 'Recommended for you',
+  'All courses': 'All courses',
+  Favorites: 'Your favourites',
+  'In progress': 'Continue learning',
+};
 
 export default function CourseExplorer() {
-  const [activeTab, setActiveTab] = useState<'Discover' | 'All courses' | 'Favorites' | 'In progress'>('Discover');
+  const [activeTab, setActiveTab] = useState<Tab>('Discover');
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   // Favoris enregistrés par courses-api : conservés après un rechargement
   const { favoriteIds, toggleFavorite } = useFavorites();
+  const session = useSessionUser();
   const [filters, setFilters] = useState<FilterState>({
     searchQuery: '',
     selectedTypes: [],
@@ -28,7 +44,9 @@ export default function CourseExplorer() {
     async function fetchCourses() {
       try {
         setIsLoading(true);
-        const data = await getPopularCourses();
+        // Inscriptions : vide pour un visiteur (pas de token) ou si l'API est injoignable
+        const [data, enrollments] = await Promise.all([getPopularCourses(), getMyEnrollments().catch(() => [])]);
+        const progressById = new Map(enrollments.map((e) => [e.course.id, e.progress_percentage]));
 
         // Adaptation du format Server Action -> CourseItem
         const formattedCourses: CourseItem[] = data.map((item: any) => ({
@@ -47,7 +65,9 @@ export default function CourseExplorer() {
           originalPrice: item.originalPrice,
           percentOff: item.percentOff,
           isFavorite: false,
-          isInProgress: false,
+          isEnrolled: progressById.has(item.id),
+          isInProgress: progressById.has(item.id) && (progressById.get(item.id) ?? 0) < 100,
+          progressPercent: progressById.get(item.id),
         }));
 
         setCourses(formattedCourses);
@@ -70,6 +90,7 @@ export default function CourseExplorer() {
   const filteredCourses = useMemo(() => {
     return coursesWithFavorites.filter((course) => {
       // 1. Onglets
+      if (activeTab === 'Discover' && course.isEnrolled) return false;
       if (activeTab === 'Favorites' && !course.isFavorite) return false;
       if (activeTab === 'In progress' && !course.isInProgress) return false;
 
@@ -100,6 +121,12 @@ export default function CourseExplorer() {
       return true;
     });
   }, [coursesWithFavorites, activeTab, filters]);
+
+  const hasActiveFilters =
+    filters.searchQuery.trim() !== '' ||
+    filters.selectedTypes.length > 0 ||
+    filters.selectedDifficulties.length > 0 ||
+    filters.selectedTopics.length > 0;
 
   const resetFilters = () => {
     setFilters({
@@ -141,7 +168,7 @@ export default function CourseExplorer() {
 
           {/* Zone des Cartes */}
           <main className="flex-1 w-full flex flex-col gap-4">
-            <h2 className="text-xl font-bold text-neutral-900">Top Rated</h2>
+            <h2 className="text-xl font-bold text-neutral-900">{TAB_TITLES[activeTab]}</h2>
 
             {/* GESTION DU CHARGEMENT / AFFICHAGE */}
             {isLoading ? (
@@ -155,15 +182,80 @@ export default function CourseExplorer() {
                 ))}
               </div>
             ) : (
-              <div className="p-8 text-center bg-white rounded-2xl border border-neutral-200 text-neutral-500 text-sm">
-                No courses match your filter criteria.
-              </div>
+              <EmptyState
+                tab={activeTab}
+                authenticated={session.authenticated}
+                filtered={hasActiveFilters}
+                onReset={resetFilters}
+                onDiscover={() => setActiveTab('Discover')}
+              />
             )}
           </main>
 
         </div>
 
       </div>
+    </div>
+  );
+}
+
+/** Message d'un onglet vide : explique pourquoi et propose l'action utile (nouvel apprenant, visiteur, filtres). */
+function EmptyState({
+  tab,
+  authenticated,
+  filtered,
+  onReset,
+  onDiscover,
+}: {
+  tab: Tab;
+  authenticated: boolean;
+  filtered: boolean;
+  onReset: () => void;
+  onDiscover: () => void;
+}) {
+  let title = 'No courses match your filters.';
+  let text = 'Try removing a filter or changing your search.';
+  let action: React.ReactNode = (
+    <button type="button" onClick={onReset} className="btn btn-dark btn-sm">
+      Reset filters
+    </button>
+  );
+
+  if (!filtered && (tab === 'Favorites' || tab === 'In progress') && !authenticated) {
+    title = tab === 'Favorites' ? 'Sign in to see your favourites' : 'Sign in to see your courses in progress';
+    text = 'Your favourites and progress are saved to your account and available on all your devices.';
+    action = (
+      <a href={`${LOGIN_URL}&redirect=${encodeURIComponent('/courses')}`} className="btn btn-dark btn-sm">
+        Log in
+      </a>
+    );
+  } else if (!filtered && tab === 'Favorites') {
+    title = 'No favourites yet';
+    text = 'Tap the heart on a course to save it here. Your favourites are kept on all your devices.';
+    action = (
+      <button type="button" onClick={onDiscover} className="btn btn-dark btn-sm">
+        Discover courses
+      </button>
+    );
+  } else if (!filtered && tab === 'In progress') {
+    title = 'You have no course in progress';
+    text = 'Enrol in a course to start learning: it will appear here until you complete it.';
+    action = (
+      <button type="button" onClick={onDiscover} className="btn btn-dark btn-sm">
+        Discover courses
+      </button>
+    );
+  } else if (!filtered && tab === 'Discover') {
+    title = 'You are enrolled in every course';
+    text = 'New courses will appear here as soon as they are published. Find your courses in the In progress tab.';
+    action = null;
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-8 text-center">
+      <p className="text-base font-bold text-neutral-900">{title}</p>
+      <p className="max-w-md text-sm text-neutral-500">{text}</p>
+      {action}
     </div>
   );
 }

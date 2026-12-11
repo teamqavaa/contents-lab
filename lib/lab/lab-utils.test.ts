@@ -33,7 +33,7 @@ describe("translateRunError", () => {
 
   it("uses fixed copy when Piston is down", () => {
     expect(translateRunError(runError("piston_unreachable", "n/a"))).toBe(
-      "Code execution service is unavailable. Please try again shortly."
+      "Code execution is temporarily unavailable. Your code is saved: keep working and run it later."
     )
   })
 

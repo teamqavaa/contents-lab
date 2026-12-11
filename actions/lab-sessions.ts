@@ -84,10 +84,19 @@ async function authedFetch(
   })
 }
 
+/** Espace de travail complet d'un lab, enregistré par courses-api (LabSession.workspace). */
+export type LabWorkspaceState = {
+  code_by_step?: Record<string, string>
+  step_status?: Record<string, string>
+  hints_revealed?: Record<string, boolean>
+  open_step_ids?: string[]
+}
+
 export type GetLabSessionResult =
   | {
       ok: true
       currentCode: string | null
+      workspace: LabWorkspaceState
       status: string
       completedSteps: number
       practiceSeconds: number
@@ -110,6 +119,7 @@ export async function getLabSession(labId: string): Promise<GetLabSessionResult>
     return {
       ok: true,
       currentCode: data.current_code ?? null,
+      workspace: (data.workspace ?? {}) as LabWorkspaceState,
       status: data.status,
       completedSteps: data.completed_steps ?? 0,
       practiceSeconds: data.practice_seconds ?? 0,
@@ -138,7 +148,8 @@ export type SaveLabSessionResult =
 export async function saveLabSession(
   labId: string,
   currentCode: string,
-  completedSteps?: number
+  completedSteps?: number,
+  workspace?: LabWorkspaceState
 ): Promise<SaveLabSessionResult> {
   try {
     const res = await authedFetch(`/api/sessions/${labId}/`, {
@@ -146,6 +157,7 @@ export async function saveLabSession(
       body: JSON.stringify({
         current_code: currentCode,
         completed_steps: completedSteps,
+        workspace,
       }),
     })
     if (!res) return { ok: false, message: UNAUTHORIZED_MESSAGE, unauthorized: true }
@@ -370,5 +382,21 @@ async function sessionAction(
       ok: false,
       message: err instanceof Error ? err.message : "Unknown error",
     }
+  }
+}
+
+/** Progression de l'utilisateur sur ses labs (courses-api GET /api/progress/), indexée par id de lab. */
+export type LabProgressSummary = { status: string; progressPercent: number }
+
+export async function getMyLabProgress(): Promise<Record<string, LabProgressSummary>> {
+  try {
+    const res = await authedFetch(`/api/progress/`)
+    if (!res || !res.ok) return {}
+    const rows: { lab_id: string; status: string; progress_percent: number }[] = await res.json()
+    return Object.fromEntries(
+      rows.map((row) => [String(row.lab_id), { status: row.status, progressPercent: row.progress_percent ?? 0 }])
+    )
+  } catch {
+    return {}
   }
 }

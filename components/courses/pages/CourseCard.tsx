@@ -21,7 +21,10 @@ export interface CourseItem {
   originalPrice?: number;
   percentOff?: number;
   isFavorite?: boolean;
+  /** Apprenant inscrit : le pied de carte montre la progression et mène au lecteur */
+  isEnrolled?: boolean;
   isInProgress?: boolean;
+  progressPercent?: number;
 }
 
 interface CourseCardProps {
@@ -91,8 +94,16 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
         </div>
       </div>
 
-      {/* Pied de carte : prix sur une ligne, puis niveau et bouton Details sur la même ligne */}
+      {/* Pied de carte : prix (ou progression si inscrit) sur une ligne, puis niveau et bouton sur la même ligne */}
       <div className="p-5 pt-3 flex flex-col gap-3 border-t border-neutral-100 mt-2 text-xs font-medium text-neutral-500">
+          {course.isEnrolled ? (
+            <div className="flex min-h-5 items-center gap-2 font-semibold text-neutral-900">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-100" role="progressbar" aria-label={`Progress of ${course.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(course.progressPercent ?? 0)}>
+                <div className="h-full rounded-full bg-[#6d5deb]" style={{ width: `${Math.min(100, Math.max(0, course.progressPercent ?? 0))}%` }} />
+              </div>
+              <span>{Math.round(course.progressPercent ?? 0)}%</span>
+            </div>
+          ) : (
           <div className="flex min-h-5 flex-wrap items-center gap-1.5 font-semibold text-neutral-900">
             <svg className="w-3.5 h-3.5 stroke-neutral-500 stroke-[1.8]" fill="none" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.659A2.25 2.25 0 009.568 3z" />
@@ -116,6 +127,7 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
               </span>
             )}
           </div>
+          )}
 
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-1">
@@ -125,9 +137,15 @@ export default function CourseCard({ course, onToggleFavorite }: CourseCardProps
             <span>{course.difficulty}</span>
           </div>
 
-          <Link href={coursePath} className="btn btn-secondary btn-sm">
-            Details
-          </Link>
+          {course.isEnrolled ? (
+            <Link href={`/course/${course.slug}/learn`} className="btn btn-dark btn-sm">
+              {(course.progressPercent ?? 0) >= 100 ? 'Review' : (course.progressPercent ?? 0) > 0 ? 'Continue' : 'Start'}
+            </Link>
+          ) : (
+            <Link href={coursePath} className="btn btn-secondary btn-sm">
+              Details
+            </Link>
+          )}
         </div>
       </div>
 
