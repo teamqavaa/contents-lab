@@ -1,15 +1,15 @@
 'use client';
 
 import { useRef } from 'react';
-import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import type { Enrollment } from '@/actions/dashboard';
 import CourseCard from '@/components/courses/CourseCard';
+import EmptyEnrollments from './EmptyEnrollments';
 import { enrollmentToCourse, progressProps } from './mappers';
 
 /** Carrousel des cours inscrits avec leur barre de progression de lecture. */
-export default function ContinueWatching({ enrollments }: { enrollments: Enrollment[] }) {
+export default function ContinueWatching({ enrollments, canManage = false }: { enrollments: Enrollment[]; canManage?: boolean }) {
   const trackRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: 1 | -1) => {
@@ -52,12 +52,7 @@ export default function ContinueWatching({ enrollments }: { enrollments: Enrollm
           ))}
         </div>
       ) : (
-        <div className="rounded-3xl bg-white p-8 text-center">
-          <p className="text-sm text-neutral-500">You are not enrolled in any course yet.</p>
-          <Link href="/courses" className="mt-3 inline-block text-sm font-semibold text-[#6d5deb] hover:underline">
-            Browse courses
-          </Link>
-        </div>
+        <EmptyEnrollments canManage={canManage} />
       )}
     </section>
   );

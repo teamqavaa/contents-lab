@@ -8,12 +8,16 @@ const manage = vi.hoisted(() => ({
   saveModuleAction: vi.fn(),
   deleteModuleAction: vi.fn(),
   getLessonLabOptions: vi.fn(),
+  reorderLessonsAction: vi.fn(),
+  reorderModulesAction: vi.fn(),
+  addLessonResourceAction: vi.fn(),
+  deleteResourceAction: vi.fn(),
 }))
 vi.mock("@/actions/manageCourses", () => manage)
 vi.mock("@/actions/manageQuizzes", () => ({ getManagedQuiz: vi.fn(), saveQuizAction: vi.fn() }))
 
 import type { CatalogModule } from "@/actions/catalog"
-import CurriculumEditor from "./CurriculumEditor"
+import CurriculumEditor, { moveId } from "./CurriculumEditor"
 
 const modules: CatalogModule[] = [
   {
@@ -58,5 +62,37 @@ describe("CurriculumEditor lesson kinds", () => {
     expect(screen.getByText("no quiz")).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole("button", { name: /edit lesson/i })[0])
     expect(screen.getByRole("option", { name: "Lab" })).toBeInTheDocument()
+  })
+})
+
+describe("CurriculumEditor rules", () => {
+  it("refuses an invalid video link before saving", async () => {
+    render(<CurriculumEditor courseId="c1" modules={modules} />)
+    fireEvent.click(screen.getAllByRole("button", { name: /edit lesson/i })[0])
+    fireEvent.change(screen.getByLabelText("Video URL"), { target: { value: "https://example.com/video.mp4" } })
+    fireEvent.click(screen.getByRole("button", { name: /save lesson/i }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(/valid YouTube or Vimeo/)
+    expect(manage.saveLessonAction).not.toHaveBeenCalled()
+  })
+
+  it("requires a video link for a video lesson", async () => {
+    render(<CurriculumEditor courseId="c1" modules={modules} />)
+    fireEvent.click(screen.getAllByRole("button", { name: /edit lesson/i })[0])
+    fireEvent.change(screen.getByLabelText("Video URL"), { target: { value: "" } })
+    fireEvent.click(screen.getByRole("button", { name: /save lesson/i }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(/needs a YouTube or Vimeo link/)
+  })
+
+  it("moves a lesson down with the arrows", async () => {
+    manage.reorderLessonsAction.mockResolvedValue({ ok: true, message: "Lesson order saved." })
+    render(<CurriculumEditor courseId="c1" courseSlug="python" modules={modules} />)
+    fireEvent.click(screen.getByRole("button", { name: 'Move lesson "Intro" down' }))
+    await waitFor(() => expect(manage.reorderLessonsAction).toHaveBeenCalledWith("m1", ["l-quiz", "l-video"]))
+    expect(screen.getByRole("button", { name: 'Move lesson "Intro" up' })).toBeDisabled()
+  })
+
+  it("moveId swaps neighbours and ignores moves past the ends", () => {
+    expect(moveId(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"])
+    expect(moveId(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"])
   })
 })

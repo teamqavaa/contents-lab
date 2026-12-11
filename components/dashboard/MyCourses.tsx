@@ -1,7 +1,10 @@
 import Link from 'next/link';
 
 import { getMyEnrollments } from '@/actions/dashboard';
+import { getConnectedUser } from '@/actions/user';
+import { canManageCourses } from '@/lib/roles';
 import CourseCard from '@/components/courses/CourseCard';
+import EmptyEnrollments from './EmptyEnrollments';
 import { enrollmentToCourse, progressProps } from './mappers';
 
 const FILTERS = [
@@ -13,7 +16,7 @@ const FILTERS = [
 
 /** Onglet « Courses » : tous les cours inscrits, filtrables par état et par recherche. */
 export default async function MyCourses({ query, status }: { query: string; status: string }) {
-  const enrollments = await getMyEnrollments();
+  const [enrollments, user] = await Promise.all([getMyEnrollments(), getConnectedUser()]);
   const search = query.trim().toLowerCase();
 
   const visible = enrollments.filter((enrollment) => {
@@ -71,14 +74,7 @@ export default async function MyCourses({ query, status }: { query: string; stat
           ))}
         </div>
       ) : (
-        <div className="rounded-3xl bg-white p-10 text-center">
-          <p className="text-sm text-neutral-500">
-            {enrollments.length ? 'No course matches your search.' : 'You are not enrolled in any course yet.'}
-          </p>
-          <Link href="/courses" className="mt-3 inline-block text-sm font-semibold text-[#6d5deb] hover:underline">
-            Browse courses
-          </Link>
-        </div>
+        <EmptyEnrollments canManage={canManageCourses(user)} filtered={enrollments.length > 0} />
       )}
     </section>
   );

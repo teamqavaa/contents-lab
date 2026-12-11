@@ -207,6 +207,23 @@ lisibles via `lib/quizErrors.ts`. Les droits restent vérifiés par courses-api.
 (`[slug]/page.tsx` = `CourseForm` + `CurriculumEditor`). Un cours déjà commandé ne peut pas être
 supprimé (409) : le passer en brouillon.
 
+## Éditeur de cours : règles et fichiers
+
+- Règles partagées avec courses-api : `lib/courseRules.ts` (`LIMITS`, `isSupportedVideoUrl`, `checkImageFile`,
+  `checkDocumentFile`) ; champs à compteur `components/dashboard/manage/LimitedField.tsx`.
+- `CourseForm.tsx` : *Pricing* Free / Paid (gratuit = prix 0), miniature vérifiée et prévisualisée avant l'envoi,
+  vidéo de présentation YouTube / Vimeo. Envoi par `onSubmit` (pas `action`) : React 19 viderait sinon le
+  formulaire après une erreur.
+- `CurriculumEditor.tsx` : flèches ↑ ↓ (`reorderModulesAction`, `reorderLessonsAction`), lien vidéo obligatoire
+  et vérifié pour une leçon vidéo, texte obligatoire pour article / document, pièces jointes
+  (`LessonAttachments.tsx` → `addLessonResourceAction`, `deleteResourceAction`).
+- Modifications non enregistrées : `lib/useUnsavedChanges.ts` (fermeture d'onglet et clic sur un lien interne).
+- Fichiers servis par courses-api (`/api/files/<id>/`) : autorisés pour `next/image` dans `next.config.ts`
+  (`*.a.run.app`) ; `serverActions.bodySizeLimit` = 11 MB.
+- Cours gratuit : `AddToCartButton isFree` → *Enrol for free* (`enrollFreeCourseAction`, puis lecteur).
+- Dashboard sans inscription : `EmptyEnrollments.tsx` (message et lien *Manage courses* pour instructeurs / admins).
+- Lecteur : onglet *Resources* = pièces jointes de la leçon ouverte puis du cours.
+
 ## Catalogue `/courses` (onglets)
 
 `CourseExplorer.tsx` : *Discover* = cours non suivis, *All courses* = catalogue, *Favorites* = cœurs (courses-api),

@@ -60,7 +60,7 @@ export default async function EditCoursePage({
       )}
 
       <CourseForm course={course} categories={flattenCategories(categories)} isAdmin={admin} />
-      <CurriculumEditor courseId={course.id} modules={course.modules || []} />
+      <CurriculumEditor courseId={course.id} courseSlug={course.slug} modules={course.modules || []} />
     </section>
   );
 }

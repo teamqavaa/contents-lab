@@ -1,21 +1,27 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
-import { ChevronDown, Loader2, Pencil, PlayCircle, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState, useTransition } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, Loader2, Pencil, PlayCircle, Plus, Trash2 } from 'lucide-react';
 
 import type { CatalogLesson, CatalogModule } from '@/actions/catalog';
 import {
   deleteLessonAction,
   deleteModuleAction,
+  reorderLessonsAction,
+  reorderModulesAction,
   saveLessonAction,
   saveModuleAction,
   type ActionResult,
 } from '@/actions/manageCourses';
+import { INVALID_VIDEO_URL, LIMITS, isSupportedVideoUrl } from '@/lib/courseRules';
 import { formatMinutes, plural } from '@/lib/format';
+import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/lib/useUnsavedChanges';
 import { inputClass } from './CourseForm';
+import LessonAttachments from './LessonAttachments';
 import LessonQuizButton from './LessonQuizButton';
 import LessonTypeFields from './LessonTypeFields';
+import { LimitedInput, LimitedTextarea } from './LimitedField';
 
 const smallButton = 'btn btn-secondary btn-sm';
 const primaryButton = 'btn btn-primary btn-sm';
@@ -25,19 +31,187 @@ type Editing =
   | { kind: 'lesson'; moduleId: string; id?: string }
   | null;
 
+type Run = (action: () => Promise<ActionResult>) => void;
+
 function nextOrder(items: { order: number }[]) {
   return items.reduce((max, item) => Math.max(max, item.order), 0) + 1;
 }
 
-/** Programme du cours : modules et leçons (avec leur vidéo), dans l'ordre affiché aux apprenants. */
-export default function CurriculumEditor({ courseId, modules }: { courseId: string; modules: CatalogModule[] }) {
+/** Ids dans le nouvel ordre après avoir déplacé l'élément `index` d'un cran (`direction` = -1 ou 1). */
+export function moveId(ids: string[], index: number, direction: -1 | 1): string[] {
+  const target = index + direction;
+  if (target < 0 || target >= ids.length) return ids;
+  const next = [...ids];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+/** Ferme un formulaire : confirmation si des modifications n'ont pas été enregistrées. */
+function confirmCancel(dirty: boolean, close: () => void) {
+  if (!dirty || window.confirm(UNSAVED_MESSAGE)) close();
+}
+
+/** Flèches ↑ ↓ d'un élément de liste (module ou leçon). */
+function MoveButtons({ label, index, count, disabled, onMove }: {
+  label: string; index: number; count: number; disabled: boolean; onMove: (direction: -1 | 1) => void;
+}) {
+  return (
+    <span className="flex shrink-0 gap-1">
+      <button type="button" className={`${smallButton} btn-icon`} disabled={disabled || index === 0}
+        aria-label={`Move ${label} up`} onClick={(e) => { e.preventDefault(); onMove(-1); }}>
+        <ArrowUp className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" className={`${smallButton} btn-icon`} disabled={disabled || index === count - 1}
+        aria-label={`Move ${label} down`} onClick={(e) => { e.preventDefault(); onMove(1); }}>
+        <ArrowDown className="w-3.5 h-3.5" />
+      </button>
+    </span>
+  );
+}
+
+function ModuleForm({ courseId, module, order, pending, run, onClose }: {
+  courseId: string; module?: CatalogModule; order: number; pending: boolean; run: Run; onClose: () => void;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty, markClean } = useUnsavedChanges(formRef);
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    run(async () => {
+      const saved = await saveModuleAction({
+        id: module?.id,
+        course: courseId,
+        title: String(formData.get('title') || '').trim(),
+        description: String(formData.get('description') || '').trim(),
+        order: module?.order ?? order,
+        is_published: formData.get('is_published') === 'on',
+      });
+      if (saved.ok) markClean();
+      return saved;
+    });
+  };
+
+  return (
+    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-2 rounded-xl border border-[#d9d3fb] bg-[#faf9ff] p-4">
+      <LimitedInput name="title" required maxLength={LIMITS.moduleTitle} placeholder="Module title" defaultValue={module?.title} aria-label="Module title" className={inputClass} />
+      <LimitedTextarea name="description" rows={2} maxLength={LIMITS.moduleDescription} placeholder="What will learners achieve in this module?" defaultValue={module?.description} aria-label="Module description" className={inputClass} />
+      <label className="flex items-center gap-2 text-sm text-neutral-700">
+        <input type="checkbox" name="is_published" defaultChecked={module?.is_published ?? true} /> Visible to learners
+      </label>
+      <div className="flex gap-2">
+        <button type="submit" disabled={pending} className={primaryButton}>
+          {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {module ? 'Save module' : 'Add module'}
+        </button>
+        <button type="button" onClick={() => confirmCancel(dirty, () => { markClean(); onClose(); })} className={smallButton}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function LessonForm({ module, lesson, pending, run, onClose }: {
+  module: CatalogModule; lesson?: CatalogLesson; pending: boolean; run: Run; onClose: () => void;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty, markClean } = useUnsavedChanges(formRef);
+  const [error, setError] = useState<{ field: string; message: string } | null>(null);
+
+  // onSubmit plutôt que `action` : React viderait le formulaire après l'envoi, même en cas d'erreur
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const type = String(formData.get('lesson_type') || 'VIDEO');
+    const videoUrl = String(formData.get('video_url') || '').trim();
+    const content = formData.has('content') ? String(formData.get('content') || '') : undefined;
+    // Champs obligatoires selon le type, vérifiés avant l'envoi (courses-api revérifie)
+    if (type === 'VIDEO' && !videoUrl) return setError({ field: 'video_url', message: 'A video lesson needs a YouTube or Vimeo link.' });
+    if (videoUrl && !isSupportedVideoUrl(videoUrl)) return setError({ field: 'video_url', message: INVALID_VIDEO_URL });
+    if ((type === 'ARTICLE' || type === 'DOCUMENT') && !content?.trim()) {
+      return setError({ field: 'content', message: 'The lesson content is required for an article or document lesson.' });
+    }
+    setError(null);
+    run(async () => {
+      const saved = await saveLessonAction({
+        id: lesson?.id,
+        module: module.id,
+        title: String(formData.get('title') || '').trim(),
+        description: String(formData.get('description') || '').trim(),
+        lesson_type: type,
+        duration_in_minutes: Number(formData.get('duration_in_minutes') || 0),
+        order: lesson?.order ?? nextOrder(module.lessons || []),
+        is_preview: formData.get('is_preview') === 'on',
+        is_published: formData.get('is_published') === 'on',
+        video_url: videoUrl,
+        video_id: lesson?.video?.id ?? null,
+        // Champs de LessonTypeFields : envoyés seulement s'ils sont affichés (et le lab seulement s'il change)
+        content,
+        lab: formData.has('lab') && String(formData.get('lab') || '') !== (lesson?.lab ?? '')
+          ? String(formData.get('lab') || '') || null
+          : undefined,
+      });
+      if (saved.ok) markClean();
+      return saved;
+    });
+  };
+
+  const fieldError = (field: string) =>
+    error?.field === field ? <span role="alert" className="text-xs text-red-600">{error.message}</span> : null;
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-[#d9d3fb] bg-[#faf9ff] p-4">
+      <form ref={formRef} onSubmit={submit} className="flex flex-col gap-2">
+        <div className="grid gap-3 md:grid-cols-[1fr_160px_130px]">
+          <div className="flex flex-col gap-1">
+            <LimitedInput name="title" required maxLength={LIMITS.lessonTitle} placeholder="Lesson title" defaultValue={lesson?.title} aria-label="Lesson title" className={inputClass} />
+          </div>
+          <select name="lesson_type" defaultValue={lesson?.lesson_type ?? 'VIDEO'} aria-label="Lesson type" className={`${inputClass} self-start`}>
+            <option value="VIDEO">Video</option>
+            <option value="ARTICLE">Article</option>
+            <option value="DOCUMENT">Document</option>
+            <option value="QUIZ">Quiz</option>
+            <option value="LAB">Lab</option>
+          </select>
+          <input name="duration_in_minutes" type="number" min="0" max="1440" placeholder="Minutes" defaultValue={lesson?.duration_in_minutes ?? ''} aria-label="Duration in minutes" className={`${inputClass} self-start`} />
+        </div>
+        <LessonTypeFields lesson={lesson} />
+        {fieldError('content')}
+        <input name="video_url" type="url" maxLength={500} placeholder="Video link (YouTube or Vimeo)" defaultValue={lesson?.video?.video_url ?? ''} aria-label="Video URL" className={inputClass} />
+        {fieldError('video_url')}
+        <LimitedTextarea name="description" rows={2} maxLength={LIMITS.lessonDescription} placeholder="Short summary" defaultValue={lesson?.description} aria-label="Lesson summary" className={inputClass} />
+        <div className="flex flex-wrap gap-4 text-sm text-neutral-700">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="is_published" defaultChecked={lesson?.is_published ?? true} /> Visible to learners
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="is_preview" defaultChecked={lesson?.is_preview ?? false} /> Free preview
+          </label>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="submit" disabled={pending} className={primaryButton}>
+            {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {lesson ? 'Save lesson' : 'Add lesson'}
+          </button>
+          <button type="button" onClick={() => confirmCancel(dirty, () => { markClean(); onClose(); })} className={smallButton}>Cancel</button>
+          {dirty && !pending && <span className="text-xs text-amber-700">Unsaved changes</span>}
+        </div>
+      </form>
+      {lesson ? (
+        <LessonAttachments lessonId={lesson.id} resources={lesson.resources ?? []} />
+      ) : (
+        <p className="text-xs text-neutral-500">Add the lesson first, then attach documents or links to it.</p>
+      )}
+    </div>
+  );
+}
+
+/** Programme du cours : modules et leçons (vidéo, texte, lab, quiz, pièces jointes), dans l'ordre affiché aux apprenants. */
+export default function CurriculumEditor({ courseId, courseSlug, modules }: { courseId: string; courseSlug?: string; modules: CatalogModule[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<Editing>(null);
   const [message, setMessage] = useState<ActionResult | null>(null);
   const sorted = [...modules].sort((a, b) => a.order - b.order);
 
-  const run = (action: () => Promise<ActionResult>) =>
+  const run: Run = (action) =>
     startTransition(async () => {
       const result = await action();
       setMessage(result);
@@ -47,99 +221,24 @@ export default function CurriculumEditor({ courseId, modules }: { courseId: stri
       }
     });
 
-  const submitModule = (module: CatalogModule | undefined) => (formData: FormData) =>
-    run(() =>
-      saveModuleAction({
-        id: module?.id,
-        course: courseId,
-        title: String(formData.get('title') || '').trim(),
-        description: String(formData.get('description') || '').trim(),
-        order: module?.order ?? nextOrder(sorted),
-        is_published: formData.get('is_published') === 'on',
-      }),
-    );
-
-  const submitLesson = (module: CatalogModule, lesson: CatalogLesson | undefined) => (formData: FormData) =>
-    run(() =>
-      saveLessonAction({
-        id: lesson?.id,
-        module: module.id,
-        title: String(formData.get('title') || '').trim(),
-        description: String(formData.get('description') || '').trim(),
-        lesson_type: String(formData.get('lesson_type') || 'VIDEO'),
-        duration_in_minutes: Number(formData.get('duration_in_minutes') || 0),
-        order: lesson?.order ?? nextOrder(module.lessons || []),
-        is_preview: formData.get('is_preview') === 'on',
-        is_published: formData.get('is_published') === 'on',
-        video_url: String(formData.get('video_url') || ''),
-        video_id: lesson?.video?.id ?? null,
-        // Champs de LessonTypeFields : envoyés seulement s'ils sont affichés (et le lab seulement s'il change)
-        content: formData.has('content') ? String(formData.get('content') || '') : undefined,
-        lab: formData.has('lab') && String(formData.get('lab') || '') !== (lesson?.lab ?? '')
-          ? String(formData.get('lab') || '') || null
-          : undefined,
-      }),
-    );
+  const reorder = (action: () => Promise<ActionResult>) =>
+    startTransition(async () => {
+      const result = await action();
+      setMessage(result);
+      if (result.ok) router.refresh();
+    });
 
   const confirmDelete = (label: string, action: () => Promise<ActionResult>) => {
     if (window.confirm(`Delete ${label}? This cannot be undone.`)) run(action);
   };
-
-  const moduleForm = (module?: CatalogModule) => (
-    <form action={submitModule(module)} className="flex flex-col gap-3 rounded-xl border border-[#d9d3fb] bg-[#faf9ff] p-4">
-      <input name="title" required placeholder="Module title" defaultValue={module?.title} aria-label="Module title" className={inputClass} />
-      <textarea name="description" rows={2} placeholder="What will learners achieve in this module?" defaultValue={module?.description} aria-label="Module description" className={inputClass} />
-      <label className="flex items-center gap-2 text-sm text-neutral-700">
-        <input type="checkbox" name="is_published" defaultChecked={module?.is_published ?? true} /> Visible to learners
-      </label>
-      <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={primaryButton}>
-          {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {module ? 'Save module' : 'Add module'}
-        </button>
-        <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
-      </div>
-    </form>
-  );
-
-  const lessonForm = (module: CatalogModule, lesson?: CatalogLesson) => (
-    <form action={submitLesson(module, lesson)} className="flex flex-col gap-3 rounded-xl border border-[#d9d3fb] bg-[#faf9ff] p-4">
-      <div className="grid gap-3 md:grid-cols-[1fr_160px_130px]">
-        <input name="title" required placeholder="Lesson title" defaultValue={lesson?.title} aria-label="Lesson title" className={inputClass} />
-        <select name="lesson_type" defaultValue={lesson?.lesson_type ?? 'VIDEO'} aria-label="Lesson type" className={inputClass}>
-          <option value="VIDEO">Video</option>
-          <option value="ARTICLE">Article</option>
-          <option value="DOCUMENT">Document</option>
-          <option value="QUIZ">Quiz</option>
-          <option value="LAB">Lab</option>
-        </select>
-        <input name="duration_in_minutes" type="number" min="0" placeholder="Minutes" defaultValue={lesson?.duration_in_minutes ?? ''} aria-label="Duration in minutes" className={inputClass} />
-      </div>
-      <LessonTypeFields lesson={lesson} />
-      <input name="video_url" type="url" placeholder="Video URL (YouTube, Vimeo…)" defaultValue={lesson?.video?.video_url ?? ''} aria-label="Video URL" className={inputClass} />
-      <textarea name="description" rows={2} placeholder="Short summary" defaultValue={lesson?.description} aria-label="Lesson summary" className={inputClass} />
-      <div className="flex flex-wrap gap-4 text-sm text-neutral-700">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="is_published" defaultChecked={lesson?.is_published ?? true} /> Visible to learners
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="is_preview" defaultChecked={lesson?.is_preview ?? false} /> Free preview
-        </label>
-      </div>
-      <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={primaryButton}>
-          {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {lesson ? 'Save lesson' : 'Add lesson'}
-        </button>
-        <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
-      </div>
-    </form>
-  );
+  const close = () => setEditing(null);
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 md:p-6" aria-labelledby="curriculum-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="curriculum-title" className="text-lg font-bold text-neutral-900">Curriculum</h2>
-          <p className="text-sm text-neutral-500">Modules are shown in this order on the learning path.</p>
+          <p className="text-sm text-neutral-500">Modules and lessons are shown in this order to learners. Use the arrows to reorder them.</p>
         </div>
         <button type="button" onClick={() => setEditing({ kind: 'module' })} className={primaryButton}>
           <Plus className="w-3.5 h-3.5" /> Add module
@@ -149,7 +248,9 @@ export default function CurriculumEditor({ courseId, modules }: { courseId: stri
       {message && (
         <p role="status" className={`text-sm ${message.ok ? 'text-emerald-700' : 'text-red-600'}`}>{message.message}</p>
       )}
-      {editing?.kind === 'module' && !editing.id && moduleForm()}
+      {editing?.kind === 'module' && !editing.id && (
+        <ModuleForm courseId={courseId} order={nextOrder(sorted)} pending={pending} run={run} onClose={close} />
+      )}
 
       {sorted.length === 0 && editing?.kind !== 'module' && (
         <p className="rounded-xl bg-neutral-50 p-6 text-center text-sm text-neutral-500">
@@ -163,7 +264,9 @@ export default function CurriculumEditor({ courseId, modules }: { courseId: stri
           return (
             <li key={module.id} className="rounded-xl border border-neutral-200">
               {editing?.kind === 'module' && editing.id === module.id ? (
-                <div className="p-3">{moduleForm(module)}</div>
+                <div className="p-3">
+                  <ModuleForm courseId={courseId} module={module} order={module.order} pending={pending} run={run} onClose={close} />
+                </div>
               ) : (
                 <details open className="group">
                   <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
@@ -179,6 +282,15 @@ export default function CurriculumEditor({ courseId, modules }: { courseId: stri
                         {plural(lessons.length, 'lesson')} · {formatMinutes(lessons.reduce((t, l) => t + (l.duration_in_minutes || 0), 0))}
                       </p>
                     </div>
+                    {courseSlug && (
+                      <MoveButtons
+                        label={`module "${module.title}"`}
+                        index={index}
+                        count={sorted.length}
+                        disabled={pending}
+                        onMove={(direction) => reorder(() => reorderModulesAction(courseSlug, moveId(sorted.map((m) => m.id), index, direction)))}
+                      />
+                    )}
                     <button type="button" className={smallButton} onClick={(e) => { e.preventDefault(); setEditing({ kind: 'module', id: module.id }); }}>
                       <Pencil className="w-3.5 h-3.5" /> <span className="sr-only md:not-sr-only">Edit</span>
                     </button>
@@ -194,22 +306,30 @@ export default function CurriculumEditor({ courseId, modules }: { courseId: stri
                   </summary>
 
                   <div className="flex flex-col gap-2 border-t border-neutral-100 p-4">
-                    {lessons.map((lesson) =>
+                    {lessons.map((lesson, lessonIndex) =>
                       editing?.kind === 'lesson' && editing.id === lesson.id ? (
-                        <div key={lesson.id}>{lessonForm(module, lesson)}</div>
+                        <LessonForm key={lesson.id} module={module} lesson={lesson} pending={pending} run={run} onClose={close} />
                       ) : (
                         <div key={lesson.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-neutral-50">
                           <PlayCircle className={`w-4 h-4 shrink-0 ${lesson.video ? 'text-[#6d5deb]' : 'text-neutral-300'}`} aria-hidden="true" />
                           <span className="min-w-0 flex-1 truncate text-sm text-neutral-800">
-                            {lesson.order}. {lesson.title}
+                            {lessonIndex + 1}. {lesson.title}
                             {!lesson.is_published && <span className="ml-2 text-xs text-neutral-400">(hidden)</span>}
                             {lesson.is_preview && <span className="ml-2 text-xs text-emerald-700">preview</span>}
                             {!lesson.video && lesson.lesson_type === 'VIDEO' && <span className="ml-2 text-xs text-amber-700">no video</span>}
                             {lesson.lesson_type === 'LAB' && <span className="ml-2 text-xs text-[#4f3fd6]">lab{lesson.lab_details ? `: ${lesson.lab_details.title}` : ''}</span>}
                             {lesson.lesson_type === 'QUIZ' && !lesson.quiz && <span className="ml-2 text-xs text-amber-700">no quiz</span>}
+                            {(lesson.resources?.length ?? 0) > 0 && <span className="ml-2 text-xs text-neutral-500">{plural(lesson.resources!.length, 'attachment')}</span>}
                           </span>
                           <span className="text-xs text-neutral-500">{formatMinutes(lesson.duration_in_minutes)}</span>
                           {lesson.lesson_type === 'QUIZ' && <LessonQuizButton lesson={lesson} />}
+                          <MoveButtons
+                            label={`lesson "${lesson.title}"`}
+                            index={lessonIndex}
+                            count={lessons.length}
+                            disabled={pending}
+                            onMove={(direction) => reorder(() => reorderLessonsAction(module.id, moveId(lessons.map((l) => l.id), lessonIndex, direction)))}
+                          />
                           <button type="button" className={smallButton} onClick={() => setEditing({ kind: 'lesson', moduleId: module.id, id: lesson.id })}>
                             <Pencil className="w-3.5 h-3.5" /> <span className="sr-only">Edit lesson</span>
                           </button>
@@ -225,7 +345,7 @@ export default function CurriculumEditor({ courseId, modules }: { courseId: stri
                       ),
                     )}
                     {editing?.kind === 'lesson' && editing.moduleId === module.id && !editing.id ? (
-                      lessonForm(module)
+                      <LessonForm module={module} pending={pending} run={run} onClose={close} />
                     ) : (
                       <button
                         type="button"

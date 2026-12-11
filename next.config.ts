@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   experimental: {
     serverActions: {
-      // Upload de la photo de profil depuis /dashboard/settings
-      bodySizeLimit: '5mb',
+      // Uploads : photo de profil (settings), miniature de cours (2 MB) et pièces jointes de leçon (10 MB)
+      bodySizeLimit: '11mb',
     },
   },
   // URL canonique unique : www.learn2ignite.com → https://learn2ignite.com (308, chemin et query conservés).
@@ -36,6 +36,18 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
+      },
+      // Fichiers envoyés par les instructeurs, stockés par courses-api (GET /api/files/<id>/) sur Cloud Run
+      {
+        protocol: 'https',
+        hostname: '*.a.run.app',
+        pathname: '/api/files/**',
+      },
+      // Pile locale (courses-api sur :8080)
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        pathname: '/api/files/**',
       },
     ],
   },

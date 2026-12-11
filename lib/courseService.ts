@@ -1,4 +1,7 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://contents-lab-api-5jbnazjbya-ew.a.run.app';
+import { COURSES_API_URL } from './coursesApi';
+
+// NEXT_PUBLIC_API_URL conservée pour compatibilité ; sinon la même URL que les autres appels à courses-api
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || COURSES_API_URL).replace(/\/$/, '');
 
 export async function getCourseBySlug(slug: string) {
   try {
