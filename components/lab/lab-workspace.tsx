@@ -27,10 +27,13 @@ import {
   saveLabSession,
   sendLabHeartbeat,
   uncompleteLab,
+  type LabWorkspaceState,
 } from "@/actions/lab-sessions"
 
 const SAVE_DEBOUNCE_MS = 1000
 const HEARTBEAT_INTERVAL_MS = 30000
+// Sortie affichée au plus : une boucle qui imprime sans fin ne doit pas figer la page
+const MAX_OUTPUT_CHARS = 20000
 
 type StoredProgress = {
   stepStatus: Record<string, StepStatus>
@@ -51,6 +54,7 @@ export default function LabWorkspace({
   const isDesktop = useMediaQuery("(min-width: 1024px)")
   const progressStorageKey = `lab:${lab.id}:progress`
   const codeStorageKey = `lab:${lab.id}:code`
+  const savedAtStorageKey = `lab:${lab.id}:savedAt`
 
   const [activeStepId, setActiveStepId] = useState(lab.steps[0]?.id ?? "")
   const [openStepIds, setOpenStepIds] = useState<string[]>([lab.steps[0]?.id ?? ""])
@@ -87,6 +91,12 @@ export default function LabWorkspace({
     codeRef.current = code
   }, [code])
 
+  // Étape active au moment d'une sauvegarde différée (le code tapé lui appartient)
+  const activeStepIdRef = useRef(activeStepId)
+  useEffect(() => {
+    activeStepIdRef.current = activeStepId
+  }, [activeStepId])
+
   const readStoredProgress = (): StoredProgress | null => {
     if (typeof window === "undefined") return null
     try {
@@ -94,6 +104,15 @@ export default function LabWorkspace({
       return raw ? (JSON.parse(raw) as StoredProgress) : null
     } catch {
       return null
+    }
+  }
+
+  const readLocalSavedAt = (): number => {
+    if (typeof window === "undefined") return 0
+    try {
+      return Date.parse(window.localStorage.getItem(savedAtStorageKey) ?? "") || 0
+    } catch {
+      return 0
     }
   }
 
@@ -107,9 +126,24 @@ export default function LabWorkspace({
     }
   }
 
+  // Espace de travail complet envoyé à chaque sauvegarde (courses-api LabSession.workspace) :
+  // restauré sur un autre appareil ou après une reconnexion.
+  const workspaceRef = useRef<LabWorkspaceState>({})
+  useEffect(() => {
+    workspaceRef.current = {
+      code_by_step: codeByStep,
+      step_status: stepStatus,
+      hints_revealed: hintsRevealed,
+      open_step_ids: openStepIds,
+    }
+  }, [codeByStep, stepStatus, hintsRevealed, openStepIds])
+
   const triggerSave = async (currentCode: string) => {
     setSaveStatus("saving")
-    const result = await saveLabSession(lab.id, currentCode)
+    const result = await saveLabSession(lab.id, currentCode, undefined, {
+      ...workspaceRef.current,
+      code_by_step: { ...workspaceRef.current.code_by_step, [activeStepIdRef.current]: currentCode },
+    })
     if (result.ok) {
       setSaveStatus("saved")
       // Reset the chip back to idle so the next keystroke shows "Saving..." again.
@@ -128,18 +162,34 @@ export default function LabWorkspace({
     }
   }
 
-  // Session load + local progress restore
+  // Session load + restore. Order of precedence:
+  // 1. the copy on this device (always restored, even when the API is unreachable or the session expired);
+  // 2. the server workspace when it is newer (another device, or this device after logout/login);
+  // 3. the last code saved by an older client (current_code) on a device without any local copy.
   useEffect(() => {
     async function initSession() {
+      const storedCode = readStoredCode()
+      const stored = readStoredProgress()
+      const localSavedAt = readLocalSavedAt()
+      if (storedCode) setCodeByStep((prev) => ({ ...prev, ...storedCode }))
+      if (stored) {
+        setStepStatus((prev) => ({ ...prev, ...stored.stepStatus }))
+        setHintsRevealed((prev) => ({ ...prev, ...stored.hintsRevealed }))
+        if (stored.openStepIds.length > 0) setOpenStepIds(stored.openStepIds)
+      }
+
       const result = await getLabSession(lab.id)
       if (!result.ok) return
-      // Per-step buffers live locally; the backend stores only the last active
-      // code, so it acts as the fallback on a device without local data.
-      const storedCode = readStoredCode()
-      const savedCode = result.currentCode
-      if (storedCode) {
-        setCodeByStep((prev) => ({ ...prev, ...storedCode }))
-      } else if (savedCode) {
+      const server = result.workspace ?? {}
+      const serverSavedAt = result.lastActiveAt ? Date.parse(result.lastActiveAt) : 0
+      const serverIsNewer = !localSavedAt || serverSavedAt > localSavedAt
+      if (server.code_by_step && Object.keys(server.code_by_step).length > 0 && serverIsNewer) {
+        setCodeByStep((prev) => ({ ...prev, ...server.code_by_step }))
+        if (server.step_status) setStepStatus((prev) => ({ ...prev, ...(server.step_status as Record<string, StepStatus>) }))
+        if (server.hints_revealed) setHintsRevealed((prev) => ({ ...prev, ...server.hints_revealed }))
+        if (server.open_step_ids?.length) setOpenStepIds(server.open_step_ids)
+      } else if (!storedCode && result.currentCode) {
+        const savedCode = result.currentCode
         const firstStep = lab.steps[0]
         if (firstStep) {
           setCodeByStep((prev) => ({ ...prev, [firstStep.id]: savedCode }))
@@ -150,15 +200,6 @@ export default function LabWorkspace({
         setStepStatus(
           Object.fromEntries(lab.steps.map((step) => [step.id, "done"]))
         )
-      } else {
-        // Reloads kept earlier progress client-side; a completed session
-        // takes precedence and overrides everything to done.
-        const stored = readStoredProgress()
-        if (stored) {
-          setStepStatus((prev) => ({ ...prev, ...stored.stepStatus }))
-          setHintsRevealed((prev) => ({ ...prev, ...stored.hintsRevealed }))
-          if (stored.openStepIds.length > 0) setOpenStepIds(stored.openStepIds)
-        }
       }
     }
     initSession()
@@ -205,10 +246,11 @@ export default function LabWorkspace({
     if (typeof window === "undefined") return
     try {
       window.localStorage.setItem(codeStorageKey, JSON.stringify(codeByStep))
+      window.localStorage.setItem(savedAtStorageKey, new Date().toISOString())
     } catch {
       // Storage can throw in private mode; the in-memory state still works.
     }
-  }, [codeByStep, codeStorageKey])
+  }, [codeByStep, codeStorageKey, savedAtStorageKey])
 
   // Mirror the finished-step count to the backend so the lab card shows real
   // progress. Fires only when the count changes; code edits keep their own
@@ -221,7 +263,7 @@ export default function LabWorkspace({
     }
     if (doneCountRef.current === doneCount) return
     doneCountRef.current = doneCount
-    void saveLabSession(lab.id, codeRef.current, doneCount)
+    void saveLabSession(lab.id, codeRef.current, doneCount, workspaceRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepStatus, lab.id])
 
@@ -261,6 +303,10 @@ export default function LabWorkspace({
   }
 
   const handleRun = async () => {
+    if (!code.trim()) {
+      setRunOutput({ text: "Write some code before running it.", status: "error" })
+      return
+    }
     setIsRunning(true)
     setRunOutput({ text: "Running...", status: "running" })
 
@@ -276,6 +322,9 @@ export default function LabWorkspace({
       if (result.stdout) out += result.stdout
       if (result.stderr) out += (result.stdout ? "\n[stderr]:\n" : "[stderr]:\n") + result.stderr
       if (!result.stdout && !result.stderr) out = "Code executed successfully with no output."
+      if (out.length > MAX_OUTPUT_CHARS) {
+        out = `${out.slice(0, MAX_OUTPUT_CHARS)}\n\n[Output truncated: only the first ${MAX_OUTPUT_CHARS.toLocaleString("en-US")} characters are shown]`
+      }
       if (result.exitCode !== 0 && result.exitCode !== null) out += `\n[Exited with code ${result.exitCode}]`
       setRunOutput({ text: out, status: "success" })
     } else {
@@ -317,6 +366,7 @@ export default function LabWorkspace({
       try {
         window.localStorage.removeItem(progressStorageKey)
         window.localStorage.removeItem(codeStorageKey)
+        window.localStorage.removeItem(savedAtStorageKey)
       } catch {
         // Ignore; storage errors do not block a restart.
       }
