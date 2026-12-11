@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { getMyCart, removeFromCartAction } from '@/actions/cart'; // Importez l'action de suppression
 import CartItemCard from './CartItemCard';
 import CartSummary from './CartSummary';
+import { coursePricing } from '@/lib/price';
 
 interface CartData {
   id: string;
@@ -56,7 +57,11 @@ export default function CartPage() {
   }
 
   const items = cart?.items || [];
-  const subtotal = cart?.total_price && !isNaN(parseFloat(cart.total_price)) ? parseFloat(cart.total_price).toFixed(2) : '0.00';
+  // Prix catalogue (avant remises) ; le total facturé reste celui de courses-api
+  const listTotal = items.reduce((sum, item) => {
+    const { current, original } = coursePricing(item.course_details ?? {});
+    return sum + (original ?? current);
+  }, 0);
 
   return (
     <div className="w-full bg-[#f8fafc] min-h-screen py-10 px-4 sm:px-6 lg:px-8 mt-20">
@@ -88,7 +93,7 @@ export default function CartPage() {
           </div>
 
           <div className="lg:col-span-4">
-            <CartSummary subtotal={subtotal} totalPrice={subtotal} />
+            <CartSummary listTotal={listTotal} totalPrice={cart?.total_price ?? '0'} />
           </div>
 
         </div>

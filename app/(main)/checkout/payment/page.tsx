@@ -3,6 +3,13 @@ import PaymentForm from "@/components/payments/PaymentForm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { coursePricing, formatPrice } from "@/lib/price";
+
+interface OrderItem {
+  id: string;
+  price_paid: string;
+  course?: { title?: string; price?: string; discount_price?: string };
+}
 
 // Page privée (session requise) : hors des moteurs de recherche
 export const metadata: Metadata = {
@@ -44,7 +51,13 @@ export default async function PaymentPage({ searchParams }: PageProps) {
     redirect("/carts?error=order_not_found");
   }
 
-  const order = await res.json();
+  const order: {
+    id: string;
+    items: OrderItem[];
+    total_amount: string;
+    discount_amount?: string;
+    discount_code_snapshot?: string;
+  } = await res.json();
 
   return (
     <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 relative">
@@ -73,14 +86,39 @@ export default async function PaymentPage({ searchParams }: PageProps) {
                 <span>Order ID</span>
                 <span className="font-mono font-medium text-neutral-800">#{order.id.slice(0, 8)}</span>
               </div>
-              <div className="flex justify-between text-sm text-neutral-600">
-                <span>Items count</span>
-                <span className="font-medium text-neutral-800">{order.items.length} courses</span>
-              </div>
+              <ul className="flex flex-col gap-2.5">
+                {order.items.map((item) => {
+                  // Prix facturé = price_paid figé par courses-api. Avec un code promo, price_paid l'inclut déjà :
+                  // on affiche alors le prix du cours et la ligne « Promo code » séparément (comme dans le panier).
+                  // Prix barré : même règle que la carte et la page du cours (lib/price.ts).
+                  const { current, original, percentOff } = coursePricing(item.course ?? {});
+                  const shown = Number(order.discount_amount) > 0 ? current : item.price_paid;
+                  return (
+                    <li key={item.id} className="flex justify-between gap-4 text-sm">
+                      <span className="text-neutral-700">{item.course?.title || "Course"}</span>
+                      <span className="flex shrink-0 flex-col items-end">
+                        <span className="font-semibold text-neutral-900">{formatPrice(shown, { free: true })}</span>
+                        {original && (
+                          <span className="text-xs">
+                            <span className="text-neutral-400 line-through">{formatPrice(original)}</span>{" "}
+                            <span className="font-semibold text-emerald-700">-{percentOff}%</span>
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {Number(order.discount_amount) > 0 && (
+                <div className="flex justify-between text-sm text-neutral-600">
+                  <span>Promo code{order.discount_code_snapshot ? ` (${order.discount_code_snapshot})` : ""}</span>
+                  <span className="font-semibold text-emerald-700">−{formatPrice(order.discount_amount)}</span>
+                </div>
+              )}
               <hr className="border-neutral-200" />
               <div className="flex justify-between items-center">
                 <span className="font-semibold text-neutral-700">Total to pay</span>
-                <span className="text-2xl font-extrabold text-neutral-900">{order.total_amount} {order.currency || 'USD'}</span>
+                <span className="text-2xl font-extrabold text-neutral-900">{formatPrice(order.total_amount)}</span>
               </div>
             </div>
           </div>

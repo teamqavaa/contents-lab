@@ -2,18 +2,21 @@
 
 import { useState } from 'react';
 import { handleCheckoutAction } from '@/actions/checkout'; // Ajustez le chemin selon votre structure
+import { formatPrice } from '@/lib/price';
 
 interface CartSummaryProps {
-  subtotal: string;
+  /** Somme des prix catalogue (avant remises) */
+  listTotal: number;
+  /** Total facturé, calculé par courses-api (cart.total_price) */
   totalPrice: string;
 }
 
-export default function CartSummary({ subtotal, totalPrice }: CartSummaryProps) {
+export default function CartSummary({ listTotal, totalPrice }: CartSummaryProps) {
   const [promoCode, setPromoCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const formattedSubtotal = !isNaN(parseFloat(subtotal)) ? parseFloat(subtotal).toFixed(2) : '0.00';
-  const formattedTotal = !isNaN(parseFloat(totalPrice)) ? parseFloat(totalPrice).toFixed(2) : '0.00';
+  const total = parseFloat(totalPrice) || 0;
+  const savings = Math.max(listTotal - total, 0);
 
   const onCheckoutClick = async () => {
     setIsLoading(true);
@@ -46,15 +49,15 @@ export default function CartSummary({ subtotal, totalPrice }: CartSummaryProps) 
       <div className="flex flex-col gap-3.5 text-sm">
         <div className="flex justify-between text-neutral-600">
           <span>Subtotal</span>
-          <span className="font-semibold text-neutral-900">${formattedSubtotal}</span>
+          <span className="font-semibold text-neutral-900">{formatPrice(Math.max(listTotal, total))}</span>
         </div>
         <div className="flex justify-between text-neutral-600">
           <span>Discount</span>
-          <span className="font-semibold text-neutral-900">−$0.00</span>
+          <span className={`font-semibold ${savings > 0 ? 'text-emerald-700' : 'text-neutral-900'}`}>−{formatPrice(savings)}</span>
         </div>
         <div className="flex justify-between text-neutral-600">
           <span>Taxes</span>
-          <span className="font-semibold text-neutral-900">$0.00</span>
+          <span className="font-semibold text-neutral-900">{formatPrice(0)}</span>
         </div>
       </div>
 
@@ -85,7 +88,7 @@ export default function CartSummary({ subtotal, totalPrice }: CartSummaryProps) 
 
       <div className="flex justify-between items-center">
         <span className="text-base font-medium text-neutral-600">Total</span>
-        <span className="text-2xl font-extrabold text-neutral-900">${formattedTotal}</span>
+        <span className="text-2xl font-extrabold text-neutral-900">{formatPrice(total)}</span>
       </div>
 
       <button
