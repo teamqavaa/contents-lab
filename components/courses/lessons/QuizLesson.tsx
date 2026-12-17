@@ -264,16 +264,19 @@ export default function QuizLesson({ quizId, onPassed, onNext }: QuizLessonProps
   }
 
   if (view.kind === 'taking') {
+    // Temps restant affiché dès le premier rendu : l'effet du minuteur ne met `remaining` à jour qu'après
+    // (sinon le compte à rebours apparaissait un instant après les questions)
+    const timeLeft = remaining ?? secondsLeft(view.attempt.deadline);
     return shell(
       <>
         <div className="flex items-start justify-between gap-4">
           {header}
-          {remaining !== null && (
+          {timeLeft !== null && (
             <p
-              className={`flex items-center gap-1.5 text-sm font-bold tabular-nums ${remaining < 60 ? 'text-red-400' : 'text-neutral-200'}`}
+              className={`flex items-center gap-1.5 text-sm font-bold tabular-nums ${timeLeft < 60 ? 'text-red-400' : 'text-neutral-200'}`}
               aria-label="Time left"
             >
-              <Clock className="w-4 h-4" /> {formatClock(remaining)}
+              <Clock className="w-4 h-4" /> {formatClock(timeLeft)}
             </p>
           )}
         </div>

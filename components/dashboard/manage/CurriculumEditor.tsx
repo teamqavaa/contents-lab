@@ -2,9 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Loader2, Pencil, PlayCircle, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ListChecks, Loader2, Pencil, PlayCircle, Plus, Trash2 } from 'lucide-react';
 
 import type { CatalogLesson, CatalogModule } from '@/actions/catalog';
+import LessonPreview from '@/components/courses/lessons/LessonPreview';
 import {
   deleteLessonAction,
   deleteModuleAction,
@@ -19,7 +20,7 @@ import { formatMinutes, plural } from '@/lib/format';
 import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/lib/useUnsavedChanges';
 import { inputClass } from './CourseForm';
 import LessonAttachments from './LessonAttachments';
-import LessonQuizButton from './LessonQuizButton';
+import LessonQuizButton, { QuizDialog } from './LessonQuizButton';
 import LessonTypeFields from './LessonTypeFields';
 import { LimitedInput, LimitedTextarea } from './LimitedField';
 
@@ -28,8 +29,11 @@ const primaryButton = 'btn btn-primary btn-sm';
 
 type Editing =
   | { kind: 'module'; id?: string }
-  | { kind: 'lesson'; moduleId: string; id?: string }
+  | { kind: 'lesson'; moduleId: string; id?: string; type?: string }
   | null;
+
+/** Leçon QUIZ qui vient d'être enregistrée sans quiz : son éditeur de quiz s'ouvre aussitôt */
+type QuizTarget = { id: string; title: string } | null;
 
 type Run = (action: () => Promise<ActionResult>) => void;
 
@@ -109,8 +113,9 @@ function ModuleForm({ courseId, module, order, pending, run, onClose }: {
   );
 }
 
-function LessonForm({ module, lesson, pending, run, onClose }: {
-  module: CatalogModule; lesson?: CatalogLesson; pending: boolean; run: Run; onClose: () => void;
+function LessonForm({ module, lesson, defaultType, pending, run, onClose, onQuizNeeded }: {
+  module: CatalogModule; lesson?: CatalogLesson; defaultType?: string; pending: boolean; run: Run; onClose: () => void;
+  onQuizNeeded?: (target: NonNullable<QuizTarget>) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const { dirty, markClean } = useUnsavedChanges(formRef);
@@ -139,7 +144,8 @@ function LessonForm({ module, lesson, pending, run, onClose }: {
         lesson_type: type,
         duration_in_minutes: Number(formData.get('duration_in_minutes') || 0),
         order: lesson?.order ?? nextOrder(module.lessons || []),
-        is_preview: formData.get('is_preview') === 'on',
+        // Case « Free preview » retirée du formulaire (bouton Preview à la place) : valeur existante conservée
+        is_preview: lesson?.is_preview ?? false,
         is_published: formData.get('is_published') === 'on',
         video_url: videoUrl,
         video_id: lesson?.video?.id ?? null,
@@ -149,7 +155,13 @@ function LessonForm({ module, lesson, pending, run, onClose }: {
           ? String(formData.get('lab') || '') || null
           : undefined,
       });
-      if (saved.ok) markClean();
+      if (saved.ok) {
+        markClean();
+        // Leçon QUIZ sans quiz : l'éditeur de quiz s'ouvre directement (questions et réponses)
+        if (type === 'QUIZ' && !lesson?.quiz && saved.lessonId) {
+          onQuizNeeded?.({ id: saved.lessonId, title: String(formData.get('title') || '').trim() });
+        }
+      }
       return saved;
     });
   };
@@ -164,16 +176,18 @@ function LessonForm({ module, lesson, pending, run, onClose }: {
           <div className="flex flex-col gap-1">
             <LimitedInput name="title" required maxLength={LIMITS.lessonTitle} placeholder="Lesson title" defaultValue={lesson?.title} aria-label="Lesson title" className={inputClass} />
           </div>
-          <select name="lesson_type" defaultValue={lesson?.lesson_type ?? 'VIDEO'} aria-label="Lesson type" className={`${inputClass} self-start`}>
+          <select name="lesson_type" defaultValue={lesson?.lesson_type ?? defaultType ?? 'VIDEO'} aria-label="Lesson type" className={`${inputClass} self-start`}>
             <option value="VIDEO">Video</option>
             <option value="ARTICLE">Article</option>
             <option value="DOCUMENT">Document</option>
-            <option value="QUIZ">Quiz</option>
+            {/* Un quiz se crée avec « Create quiz » sur une leçon : l'option ne reste que pour une leçon déjà quiz
+                (sinon son type repasserait à Video à l'enregistrement) ou ouverte par « Add quiz » */}
+            {(lesson?.lesson_type ?? defaultType) === 'QUIZ' && <option value="QUIZ">Quiz</option>}
             <option value="LAB">Lab</option>
           </select>
           <input name="duration_in_minutes" type="number" min="0" max="1440" placeholder="Minutes" defaultValue={lesson?.duration_in_minutes ?? ''} aria-label="Duration in minutes" className={`${inputClass} self-start`} />
         </div>
-        <LessonTypeFields lesson={lesson} />
+        <LessonTypeFields lesson={lesson} defaultType={defaultType} />
         {fieldError('content')}
         <input name="video_url" type="url" maxLength={500} placeholder="Video link (YouTube or Vimeo)" defaultValue={lesson?.video?.video_url ?? ''} aria-label="Video URL" className={inputClass} />
         {fieldError('video_url')}
@@ -181,9 +195,6 @@ function LessonForm({ module, lesson, pending, run, onClose }: {
         <div className="flex flex-wrap gap-4 text-sm text-neutral-700">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="is_published" defaultChecked={lesson?.is_published ?? true} /> Visible to learners
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="is_preview" defaultChecked={lesson?.is_preview ?? false} /> Free preview
           </label>
         </div>
         <div className="flex items-center gap-2">
@@ -208,6 +219,7 @@ export default function CurriculumEditor({ courseId, courseSlug, modules }: { co
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<Editing>(null);
+  const [quizFor, setQuizFor] = useState<QuizTarget>(null);
   const [message, setMessage] = useState<ActionResult | null>(null);
   const sorted = [...modules].sort((a, b) => a.order - b.order);
 
@@ -226,6 +238,38 @@ export default function CurriculumEditor({ courseId, courseSlug, modules }: { co
       const result = await action();
       setMessage(result);
       if (result.ok) router.refresh();
+    });
+
+  /**
+   * « Create quiz » d'une leçon : crée une leçon QUIZ placée juste après elle (même module), puis ouvre l'éditeur
+   * de quiz. La leçon est d'abord ajoutée en fin de module, puis l'ordre est recalculé (reorder-lessons).
+   */
+  const createQuizAfter = (module: CatalogModule, lessons: CatalogLesson[], lesson: CatalogLesson) =>
+    startTransition(async () => {
+      const title = `Quiz: ${lesson.title}`.slice(0, LIMITS.lessonTitle);
+      const saved = await saveLessonAction({
+        module: module.id,
+        title,
+        description: '',
+        lesson_type: 'QUIZ',
+        duration_in_minutes: 0,
+        order: nextOrder(lessons),
+        is_preview: false,
+        is_published: lesson.is_published,
+        video_url: '',
+      });
+      if (!saved.ok || !saved.lessonId) {
+        setMessage(saved);
+        return;
+      }
+      const ids = lessons.map((item) => item.id);
+      ids.splice(ids.indexOf(lesson.id) + 1, 0, saved.lessonId);
+      const ordered = await reorderLessonsAction(module.id, ids);
+      setMessage(ordered.ok
+        ? { ok: true, message: `Quiz added after "${lesson.title}". Write its questions now.` }
+        : { ok: false, message: `Quiz added at the end of the module (it could not be moved after "${lesson.title}").` });
+      setQuizFor({ id: saved.lessonId, title });
+      router.refresh();
     });
 
   const confirmDelete = (label: string, action: () => Promise<ActionResult>) => {
@@ -308,21 +352,32 @@ export default function CurriculumEditor({ courseId, courseSlug, modules }: { co
                   <div className="flex flex-col gap-2 border-t border-neutral-100 p-4">
                     {lessons.map((lesson, lessonIndex) =>
                       editing?.kind === 'lesson' && editing.id === lesson.id ? (
-                        <LessonForm key={lesson.id} module={module} lesson={lesson} pending={pending} run={run} onClose={close} />
+                        <LessonForm key={lesson.id} module={module} lesson={lesson} pending={pending} run={run} onClose={close} onQuizNeeded={setQuizFor} />
                       ) : (
                         <div key={lesson.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-neutral-50">
                           <PlayCircle className={`w-4 h-4 shrink-0 ${lesson.video ? 'text-[#6d5deb]' : 'text-neutral-300'}`} aria-hidden="true" />
                           <span className="min-w-0 flex-1 truncate text-sm text-neutral-800">
                             {lessonIndex + 1}. {lesson.title}
                             {!lesson.is_published && <span className="ml-2 text-xs text-neutral-400">(hidden)</span>}
-                            {lesson.is_preview && <span className="ml-2 text-xs text-emerald-700">preview</span>}
                             {!lesson.video && lesson.lesson_type === 'VIDEO' && <span className="ml-2 text-xs text-amber-700">no video</span>}
                             {lesson.lesson_type === 'LAB' && <span className="ml-2 text-xs text-[#4f3fd6]">lab{lesson.lab_details ? `: ${lesson.lab_details.title}` : ''}</span>}
-                            {lesson.lesson_type === 'QUIZ' && !lesson.quiz && <span className="ml-2 text-xs text-amber-700">no quiz</span>}
                             {(lesson.resources?.length ?? 0) > 0 && <span className="ml-2 text-xs text-neutral-500">{plural(lesson.resources!.length, 'attachment')}</span>}
                           </span>
                           <span className="text-xs text-neutral-500">{formatMinutes(lesson.duration_in_minutes)}</span>
-                          {lesson.lesson_type === 'QUIZ' && <LessonQuizButton lesson={lesson} />}
+                          <LessonPreview lesson={lesson} audience="manager" className={smallButton} />
+                          {lesson.lesson_type === 'QUIZ' ? (
+                            <LessonQuizButton lesson={lesson} />
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={pending}
+                              className={smallButton}
+                              onClick={() => createQuizAfter(module, lessons, lesson)}
+                              aria-label={`Create quiz after lesson "${lesson.title}"`}
+                            >
+                              <ListChecks className="w-3.5 h-3.5" /> <span className="sr-only md:not-sr-only">Create quiz</span>
+                            </button>
+                          )}
                           <MoveButtons
                             label={`lesson "${lesson.title}"`}
                             index={lessonIndex}
@@ -345,15 +400,33 @@ export default function CurriculumEditor({ courseId, courseSlug, modules }: { co
                       ),
                     )}
                     {editing?.kind === 'lesson' && editing.moduleId === module.id && !editing.id ? (
-                      <LessonForm module={module} pending={pending} run={run} onClose={close} />
+                      <LessonForm
+                        key={editing.type ?? 'lesson'}
+                        module={module}
+                        defaultType={editing.type}
+                        pending={pending}
+                        run={run}
+                        onClose={close}
+                        onQuizNeeded={setQuizFor}
+                      />
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ kind: 'lesson', moduleId: module.id })}
-                        className="mt-1 inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[#4f3fd6] hover:underline"
-                      >
-                        <Plus className="w-4 h-4" /> Add lesson
-                      </button>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditing({ kind: 'lesson', moduleId: module.id })}
+                          className="btn btn-ghost btn-sm text-[#4f3fd6]"
+                        >
+                          <Plus className="w-4 h-4" /> Add lesson
+                        </button>
+                        {/* Quiz = leçon de type Quiz : son éditeur de questions s'ouvre dès l'ajout */}
+                        <button
+                          type="button"
+                          onClick={() => setEditing({ kind: 'lesson', moduleId: module.id, type: 'QUIZ' })}
+                          className="btn btn-ghost btn-sm text-[#4f3fd6]"
+                        >
+                          <ListChecks className="w-4 h-4" /> Add quiz
+                        </button>
+                      </div>
                     )}
                   </div>
                 </details>
@@ -362,6 +435,17 @@ export default function CurriculumEditor({ courseId, courseSlug, modules }: { co
           );
         })}
       </ol>
+
+      {quizFor && (
+        <QuizDialog
+          lessonId={quizFor.id}
+          lessonTitle={quizFor.title}
+          onClose={() => {
+            setQuizFor(null);
+            router.refresh();
+          }}
+        />
+      )}
     </section>
   );
 }

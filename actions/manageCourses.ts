@@ -39,6 +39,10 @@ export interface ActionResult {
   errors?: Record<string, string>;
   /** Cours enregistré : miniature retenue par l'API (URL du fichier envoyé ou URL saisie) */
   thumbnail?: string | null;
+  /** Cours créé : slug du nouveau cours (le formulaire ouvre alors son éditeur) */
+  createdSlug?: string;
+  /** Leçon enregistrée : son id (une leçon QUIZ ouvre ensuite l'éditeur de quiz) */
+  lessonId?: string;
 }
 
 const MANAGE_PATH = '/dashboard/manage-courses';
@@ -76,10 +80,18 @@ const COURSE_FIELDS = [
   'promo_video_url', 'status', 'prerequisites', 'target_audience',
 ] as const;
 
+/** Champs texte obligatoires (le prix est vérifié à part : absent pour un cours gratuit) */
+const REQUIRED_COURSE_FIELDS = [
+  'title', 'subtitle', 'description', 'category', 'level', 'language', 'promo_video_url', 'status',
+  'prerequisites', 'target_audience',
+] as const;
+const REQUIRED_MESSAGE = 'This field is required.';
+
 /**
  * Création (POST /api/courses/) ou modification (PATCH /api/courses/<slug>/) d'un cours.
  * Miniature : fichier `thumbnail_file` (multipart) sinon URL `thumbnail`.
- * Après une création, redirige vers l'éditeur pour ajouter le programme.
+ * Tous les champs sont obligatoires. Après une création, renvoie le slug : le formulaire ouvre l'éditeur
+ * (programme à ajouter) une fois le message de succès affiché.
  */
 export async function saveCourseAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const slug = String(formData.get('slug') || '');
@@ -100,6 +112,17 @@ export async function saveCourseAction(_: ActionResult | null, formData: FormDat
   if (!values.status) delete values.status;
   const thumbnailUrl = String(formData.get('thumbnail') || '').trim();
 
+  // Tous les champs du formulaire sont obligatoires (même règle que CourseForm, revérifiée ici)
+  const missing: Record<string, string> = {};
+  for (const field of REQUIRED_COURSE_FIELDS) {
+    if (!values[field]) missing[field] = REQUIRED_MESSAGE;
+  }
+  if (formData.get('pricing') !== 'free' && !(Number(values.price) > 0)) missing.price = 'Enter a price above 0.';
+  if (!hasFile && !thumbnailUrl) missing.thumbnail = 'Add a thumbnail: enter an image URL or upload a file.';
+  if (Object.keys(missing).length) {
+    return { ok: false, message: 'Please fill in all the required fields.', errors: missing };
+  }
+
   let body: BodyInit;
   if (hasFile) {
     const multipart = new FormData();
@@ -117,10 +140,12 @@ export async function saveCourseAction(_: ActionResult | null, formData: FormDat
   if (!response.ok) return { ok: false, ...readErrors(response.data) };
 
   revalidatePath(MANAGE_PATH, 'layout');
-  const saved = response.data as { slug: string };
-  if (!slug) redirect(`${MANAGE_PATH}/${saved.slug}?created=1`);
+  const saved = response.data as { slug: string; thumbnail?: string | null };
+  // Création : réponse immédiate (message de succès), le navigateur ouvre ensuite l'éditeur.
+  // Un redirect() ici ferait attendre le rendu complet de l'éditeur avant tout retour visible.
+  if (!slug) return { ok: true, message: 'Course created.', createdSlug: saved.slug };
   if (saved.slug !== slug) redirect(`${MANAGE_PATH}/${saved.slug}`);
-  return { ok: true, message: 'Course saved.', thumbnail: (saved as { thumbnail?: string | null }).thumbnail ?? null };
+  return { ok: true, message: 'Course saved.', thumbnail: saved.thumbnail ?? null };
 }
 
 export async function deleteCourseAction(slug: string): Promise<ActionResult> {
@@ -215,7 +240,7 @@ export async function saveLessonAction(input: LessonInput): Promise<ActionResult
 
   revalidatePath(MANAGE_PATH, 'layout');
   if (!video.ok) return { ok: false, message: `Lesson saved, but the video was rejected — ${readErrors(video.data).message}` };
-  return { ok: true, message: id ? 'Lesson updated.' : 'Lesson added.' };
+  return { ok: true, message: id ? 'Lesson updated.' : 'Lesson added.', lessonId };
 }
 
 export async function deleteLessonAction(id: string): Promise<ActionResult> {
