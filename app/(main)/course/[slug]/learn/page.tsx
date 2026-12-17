@@ -3,8 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import { getMyEnrolledCourses } from '@/actions/cart';
 import { getEnrollment } from '@/actions/dashboard';
 import CoursePlayerClient from '@/components/courses/CoursePlayerClient';
+import CourseSuspended from '@/components/courses/CourseSuspended';
 import { checkUserEnrollment } from '@/lib/enrollmentCheck';
-import { getCourseBySlug } from '@/lib/courseService';
+import { getCourseBySlug, getCourseStatusCode } from '@/lib/courseService';
 
 // Page privée (session requise) : hors des moteurs de recherche
 export const metadata: Metadata = {
@@ -37,6 +38,10 @@ export default async function CourseLearnPage({ params }: LearnPageProps) {
   const [course, enrollment] = await Promise.all([getCourseBySlug(slug), getEnrollment(slug)]);
 
   if (!course) {
+    // Inscrit, mais le cours n'est plus disponible (incomplet ou repassé en brouillon) : message au lieu de « introuvable »
+    if (await getCourseStatusCode(slug) === 404) {
+      return <CourseSuspended />;
+    }
     notFound();
   }
 
