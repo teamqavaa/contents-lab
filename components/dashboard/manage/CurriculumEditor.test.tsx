@@ -88,19 +88,10 @@ describe("CurriculumEditor lesson kinds", () => {
     expect(screen.getByText('Quiz added after "Intro". Write its questions now.')).toBeInTheDocument()
   })
 
-  it("adds a quiz from the module and opens the quiz editor right after", async () => {
-    manage.saveLessonAction.mockResolvedValue({ ok: true, message: "Lesson added.", lessonId: "l-new" })
+  it("creates quizzes only from a lesson, with no module-level Add quiz button", () => {
     render(<CurriculumEditor courseId="c1" modules={modules} />)
-    fireEvent.click(screen.getByRole("button", { name: /add quiz/i }))
-
-    expect(screen.getByLabelText("Lesson type")).toHaveValue("QUIZ")
-    fireEvent.change(screen.getByLabelText("Lesson title"), { target: { value: "Final check" } })
-    fireEvent.click(screen.getByRole("button", { name: /^add lesson$/i }))
-
-    await waitFor(() => expect(manage.saveLessonAction).toHaveBeenCalled())
-    expect(manage.saveLessonAction.mock.calls[0][0]).toMatchObject({ lesson_type: "QUIZ", title: "Final check" })
-    expect(await screen.findByRole("dialog", { name: "Quiz of Final check" })).toBeInTheDocument()
-    expect(screen.getByLabelText("Question 1 statement")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^add quiz$/i })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: 'Create quiz after lesson "Intro"' })).toBeInTheDocument()
   })
 })
 

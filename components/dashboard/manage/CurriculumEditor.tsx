@@ -418,14 +418,6 @@ export default function CurriculumEditor({ courseId, courseSlug, modules }: { co
                         >
                           <Plus className="w-4 h-4" /> Add lesson
                         </button>
-                        {/* Quiz = leçon de type Quiz : son éditeur de questions s'ouvre dès l'ajout */}
-                        <button
-                          type="button"
-                          onClick={() => setEditing({ kind: 'lesson', moduleId: module.id, type: 'QUIZ' })}
-                          className="btn btn-ghost btn-sm text-[#4f3fd6]"
-                        >
-                          <ListChecks className="w-4 h-4" /> Add quiz
-                        </button>
                       </div>
                     )}
                   </div>

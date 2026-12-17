@@ -46,10 +46,9 @@
 - **Create quiz on every lesson**: in the course editor, each non-quiz lesson has a *Create quiz* button.
   `createQuizAfter` (`CurriculumEditor.tsx`) creates a quiz lesson named *Quiz: \<lesson title\>* placed **right after**
   that lesson (created at the end of the module, then moved with `reorderLessonsAction`) and opens the quiz editor.
-- **Add quiz** button at the bottom of each module: opens the lesson form with the type set to *Quiz*.
+- No *Add quiz* button at the bottom of a module: *Create quiz* on a lesson is the only way to add a quiz.
 - *Quiz* is no longer offered in the *Lesson type* list of a new or non-quiz lesson (quizzes are created with
-  *Create quiz*). It stays only for a lesson that is already a quiz, or opened with *Add quiz*, so its type is not
-  switched to *Video* on save. The amber "no quiz" tag was removed from the lesson list; the highlighted *Create quiz*
+  *Create quiz*). It stays only for a lesson that is already a quiz, so its type is not switched to *Video* on save. The amber "no quiz" tag was removed from the lesson list; the highlighted *Create quiz*
   button already shows that the quiz is still to be written.
 - Saving a quiz lesson that has no quiz yet opens the quiz editor straight away (`saveLessonAction` now returns
   `lessonId`).
