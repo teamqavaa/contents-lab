@@ -41,5 +41,6 @@ export function progressProps(enrollment: Enrollment) {
     totalLessons: enrollment.total_lessons,
     href: resumeHref(enrollment),
     category: enrollment.course.category?.name,
+    suspended: enrollment.course.is_available === false,
   };
 }

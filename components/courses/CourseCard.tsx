@@ -19,6 +19,8 @@ interface CourseCardProps {
     totalLessons: number;
     href: string;
     category?: string;
+    /** Cours suspendu : badge à la place du bouton de reprise */
+    suspended?: boolean;
   };
 }
 
@@ -126,12 +128,19 @@ export default function CourseCard({ course, initialInCart, progress }: CourseCa
                 />
               </div>
             </div>
-            <Link
-              href={progress.href}
-              className="btn btn-dark btn-sm"
-            >
-              {progress.percentage >= 100 ? 'Watch again' : progress.completedLessons > 0 ? 'Continue' : 'Start course'}
-            </Link>
+            {progress.suspended ? (
+              <p role="status" className="flex flex-col items-center gap-0.5 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">
+                <span className="font-bold">Temporarily suspended</span>
+                <span>Please check back later.</span>
+              </p>
+            ) : (
+              <Link
+                href={progress.href}
+                className="btn btn-dark btn-sm"
+              >
+                {progress.percentage >= 100 ? 'Watch again' : progress.completedLessons > 0 ? 'Continue' : 'Start course'}
+              </Link>
+            )}
           </div>
         ) : (
           <div className="mt-auto pt-3 border-t border-neutral-100 flex flex-col gap-3">
