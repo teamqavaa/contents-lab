@@ -28,6 +28,8 @@ export interface ManagedCourse {
   user_email: string;
   modules_count: number;
   lessons_count: number;
+  /** Ce qui empêche la publication (module visible sans leçon…) ; vide = cours complet */
+  publish_issues?: string[];
   total_students: number;
   created_at: string;
   updated_at: string;

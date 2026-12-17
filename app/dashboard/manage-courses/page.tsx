@@ -6,6 +6,7 @@ import { getManagedCourses } from '@/actions/manageCourses';
 import { getConnectedUser } from '@/actions/user';
 import CourseActions from '@/components/dashboard/manage/CourseActions';
 import CourseTransfer from '@/components/dashboard/manage/CourseTransfer';
+import PublishIssues from '@/components/dashboard/manage/PublishIssues';
 import StatusBadge from '@/components/dashboard/manage/StatusBadge';
 import { plural, timeAgo } from '@/lib/format';
 import { safeImageUrl } from '@/lib/media';
@@ -129,6 +130,7 @@ export default async function ManageCoursesPage({
                     {' · '}updated {timeAgo(course.updated_at)}
                     {admin && course.user_email ? ` · by ${course.user_email}` : ''}
                   </p>
+                  <PublishIssues status={course.status} issues={course.publish_issues} />
                 </div>
               </div>
               <CourseActions slug={course.slug} title={course.title} status={course.status} isAdmin={admin} />
