@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Dev seulement : next/image refuse sinon les miniatures servies par courses-api sur localhost
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === 'development',
     remotePatterns: [
       {
         protocol: 'https',

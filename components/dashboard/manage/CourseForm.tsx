@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Loader2, Save } from 'lucide-react';
+import { CheckCircle2, Loader2, Save, Trash2 } from 'lucide-react';
 
 import type { CatalogCourse } from '@/actions/catalog';
 import { saveCourseAction } from '@/actions/manageCourses';
@@ -49,9 +49,9 @@ function Field({ label, name, error, children, hint }: {
 /**
  * Vérifie tout le formulaire dans le navigateur (tous les champs sont obligatoires) et renvoie les erreurs par
  * champ. Les champs gardent leurs contrôles natifs (URL, nombre, min) via checkValidity ; un texte fait
- * uniquement d'espaces compte comme vide.
+ * uniquement d'espaces compte comme vide. La miniature n'est obligatoire qu'à la création.
  */
-function validateCourseForm(form: HTMLFormElement): Record<string, string> {
+function validateCourseForm(form: HTMLFormElement, isNewCourse: boolean): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const element of Array.from(form.elements)) {
     if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)) continue;
@@ -67,10 +67,10 @@ function validateCourseForm(form: HTMLFormElement): Record<string, string> {
   const promo = value('promo_video_url');
   if (promo && !errors.promo_video_url && !isSupportedVideoUrl(promo)) errors.promo_video_url = INVALID_VIDEO_URL;
 
-  // Miniature : une URL ou un fichier
+  // Miniature : une URL ou un fichier à la création ; un cours existant peut s'enregistrer sans
   const file = form.elements.namedItem('thumbnail_file');
   const hasFile = file instanceof HTMLInputElement && Boolean(file.files?.length);
-  if (!hasFile && !value('thumbnail') && !errors.thumbnail) {
+  if (isNewCourse && !hasFile && !value('thumbnail') && !errors.thumbnail) {
     errors.thumbnail = 'Add a thumbnail: enter an image URL or upload a file.';
   }
   return errors;
@@ -127,9 +127,25 @@ export default function CourseForm({ course, categories, isAdmin }: CourseFormPr
     if (file) setPreview(URL.createObjectURL(file));
   };
 
+  // Vide l'URL, le fichier choisi et l'aperçu ; la suppression est faite à l'enregistrement
+  const removeThumbnail = () => {
+    const file = formRef.current?.elements.namedItem('thumbnail_file');
+    if (file instanceof HTMLInputElement) file.value = '';
+    const url = formRef.current?.elements.namedItem('thumbnail');
+    if (url instanceof HTMLInputElement) {
+      url.value = '';
+      url.dispatchEvent(new Event('input', { bubbles: true })); // signale la modification non enregistrée
+      url.focus();
+    }
+    setClientErrors((current) => withoutKeys(current, 'thumbnail_file', 'thumbnail'));
+    setPreview(null);
+  };
+
   // Une erreur disparaît dès que l'on corrige le champ concerné
   const onInput = (event: React.FormEvent<HTMLFormElement>) => {
-    const name = (event.target as HTMLInputElement).name;
+    const { name, value } = event.target as HTMLInputElement;
+    // URL effacée à la main : l'ancienne miniature ne reste pas affichée (sauf si un fichier est choisi)
+    if (name === 'thumbnail' && !value.trim() && !preview?.startsWith('blob:')) setPreview(null);
     if (!name || name === 'thumbnail_file') return;
     setClientErrors((current) => {
       return name in current ? withoutKeys(current, name) : current;
@@ -142,7 +158,7 @@ export default function CourseForm({ course, categories, isAdmin }: CourseFormPr
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
-    const next = validateCourseForm(form);
+    const next = validateCourseForm(form, !course);
     if (clientErrors.thumbnail_file) next.thumbnail_file = clientErrors.thumbnail_file;
     setClientErrors(next);
     const invalidFields = Object.keys(next);
@@ -254,7 +270,7 @@ export default function CourseForm({ course, categories, isAdmin }: CourseFormPr
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Thumbnail URL *" name="thumbnail" error={errors.thumbnail} hint="Enter an image URL or upload an image">
+        <Field label={course ? 'Thumbnail URL' : 'Thumbnail URL *'} name="thumbnail" error={errors.thumbnail} hint={course ? 'Without a thumbnail, learners see a default image' : 'Enter an image URL or upload an image'}>
           <input id="thumbnail" name="thumbnail" type="url" maxLength={500} aria-invalid={invalid('thumbnail')} defaultValue={course?.thumbnail ?? ''} placeholder="https://…" className={inputClass} />
         </Field>
         <Field label="Or upload a thumbnail" name="thumbnail_file" error={errors.thumbnail_file} hint="JPG, PNG, WebP or GIF · 2 MB max">
@@ -262,8 +278,13 @@ export default function CourseForm({ course, categories, isAdmin }: CourseFormPr
         </Field>
       </div>
       {preview && (
-        // eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:) ou miniature enregistrée
-        <img src={preview} alt="Thumbnail preview" className="h-28 w-48 rounded-xl border border-neutral-200 object-cover" />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:) ou miniature enregistrée */}
+          <img src={preview} alt="Thumbnail preview" className="h-28 w-48 rounded-xl border border-neutral-200 object-cover" />
+          <button type="button" onClick={removeThumbnail} disabled={busy} className="btn btn-secondary btn-sm">
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove thumbnail
+          </button>
+        </div>
       )}
 
       <Field label="Promo video (YouTube or Vimeo link) *" name="promo_video_url" error={errors.promo_video_url}>

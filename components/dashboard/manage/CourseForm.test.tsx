@@ -6,9 +6,17 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }))
 const manage = vi.hoisted(() => ({ saveCourseAction: vi.fn() }))
 vi.mock("@/actions/manageCourses", () => manage)
 
+import type { CatalogCourse } from "@/actions/catalog"
+import { hasUnsavedChanges } from "@/lib/useUnsavedChanges"
 import CourseForm from "./CourseForm"
 
 const categories = [{ id: "cat-1", label: "Web" }]
+const savedCourse = {
+  slug: "intro-to-react", title: "Intro to React", subtitle: "Components and hooks", description: "Learn React.",
+  prerequisites: "JavaScript basics", target_audience: "Beginners", category_details: { id: "cat-1", name: "Web" },
+  level: "beginner", language: "english", price: "49.00", discount_price: "0.00", status: "draft",
+  thumbnail: "https://example.com/thumb.png", promo_video_url: "https://www.youtube.com/watch?v=abcdefghijk",
+} as unknown as CatalogCourse
 
 function fill(label: RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -50,6 +58,40 @@ describe("CourseForm", () => {
 
     expect(screen.getByText("This field is required.")).toBeInTheDocument()
     expect(manage.saveCourseAction).not.toHaveBeenCalled()
+  })
+
+  it("removes the thumbnail of an existing course and saves without it", async () => {
+    manage.saveCourseAction.mockResolvedValue({ ok: true, message: "Course saved.", thumbnail: null })
+    render(<CourseForm course={savedCourse} categories={categories} isAdmin={false} />)
+    expect(screen.getByAltText("Thumbnail preview")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Remove thumbnail" }))
+
+    expect(screen.queryByAltText("Thumbnail preview")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Remove thumbnail" })).not.toBeInTheDocument()
+    expect(hasUnsavedChanges()).toBe(true)
+
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }))
+    await waitFor(() => expect(manage.saveCourseAction).toHaveBeenCalled())
+    expect(manage.saveCourseAction.mock.calls[0][1].get("thumbnail")).toBe("")
+  })
+
+  it("removes the thumbnail after a refused file without keeping its error", async () => {
+    manage.saveCourseAction.mockResolvedValue({ ok: true, message: "Course saved.", thumbnail: null })
+    render(<CourseForm course={savedCourse} categories={categories} isAdmin={false} />)
+    const input = screen.getByLabelText(/^Or upload a thumbnail/)
+    fireEvent.change(input, { target: { files: [new File(["text"], "notes.txt", { type: "text/plain" })] } })
+    expect(input).toHaveAttribute("aria-invalid", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove thumbnail" }))
+    expect(input).not.toHaveAttribute("aria-invalid")
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }))
+    await waitFor(() => expect(manage.saveCourseAction).toHaveBeenCalled())
+  })
+
+  it("hides the old preview when the thumbnail URL is cleared by hand", () => {
+    render(<CourseForm course={savedCourse} categories={categories} isAdmin={false} />)
+    fireEvent.input(screen.getByLabelText(/^Thumbnail URL/), { target: { value: "" } })
+    expect(screen.queryByAltText("Thumbnail preview")).not.toBeInTheDocument()
   })
 
   it("confirms the creation at once, then opens the course editor", async () => {

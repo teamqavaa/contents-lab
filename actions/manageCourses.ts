@@ -114,13 +114,14 @@ export async function saveCourseAction(_: ActionResult | null, formData: FormDat
   if (!values.status) delete values.status;
   const thumbnailUrl = String(formData.get('thumbnail') || '').trim();
 
-  // Tous les champs du formulaire sont obligatoires (même règle que CourseForm, revérifiée ici)
+  // Tous les champs du formulaire sont obligatoires, sauf la miniature d'un cours existant
+  // (même règle que CourseForm, revérifiée ici)
   const missing: Record<string, string> = {};
   for (const field of REQUIRED_COURSE_FIELDS) {
     if (!values[field]) missing[field] = REQUIRED_MESSAGE;
   }
   if (formData.get('pricing') !== 'free' && !(Number(values.price) > 0)) missing.price = 'Enter a price above 0.';
-  if (!hasFile && !thumbnailUrl) missing.thumbnail = 'Add a thumbnail: enter an image URL or upload a file.';
+  if (!slug && !hasFile && !thumbnailUrl) missing.thumbnail = 'Add a thumbnail: enter an image URL or upload a file.';
   if (Object.keys(missing).length) {
     return { ok: false, message: 'Please fill in all the required fields.', errors: missing };
   }

@@ -4,6 +4,8 @@
 - **Every field of the course form is required**: title, subtitle, description, prerequisites, *Who is this course
   for?*, category, level, language, pricing, price and discounted price (paid course only), status, thumbnail
   (image URL **or** uploaded file) and promo video. Labels show `*`.
+  - Exception: the thumbnail of an **existing** course can be removed (*Remove thumbnail*); learners then see the
+    default image.
   - Browser check: `validateCourseForm` in `components/dashboard/manage/CourseForm.tsx` reports every missing field at
     once under the field, moves the focus to the first one, treats whitespace-only text as empty and clears an error
     as soon as the field is corrected.
