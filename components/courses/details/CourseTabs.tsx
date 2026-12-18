@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Check, ChevronDown, Eye, FileText, HelpCircle, PlayCircle, Star, Users } from 'lucide-react';
+import { Check, ChevronDown, FileText, HelpCircle, PlayCircle, Star, Users } from 'lucide-react';
 
 import type { CatalogModule } from '@/actions/catalog';
+import LessonPreview from '@/components/courses/lessons/LessonPreview';
 import { getInitials } from '@/lib/initials';
 import { formatMinutes, plural } from '@/lib/format';
 import { moduleMinutes } from '@/lib/curriculum';
@@ -154,9 +155,11 @@ export default function CourseTabs({ data }: { data: CourseTabsData }) {
                             <LessonIcon type={lesson.lesson_type} />
                             <span className="flex-1 text-neutral-700">{lesson.title}</span>
                             {lesson.is_preview && (
-                              <span className="flex items-center gap-1 text-xs font-medium text-indigo-700">
-                                <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Preview
-                              </span>
+                              <LessonPreview
+                                lesson={lesson}
+                                audience="public"
+                                className="btn btn-ghost btn-sm text-indigo-700"
+                              />
                             )}
                             <span className="w-14 text-right text-xs text-neutral-500">{formatMinutes(lesson.duration_in_minutes)}</span>
                           </li>

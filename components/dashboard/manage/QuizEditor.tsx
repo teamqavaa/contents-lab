@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import {
   saveQuizAction,
@@ -29,8 +29,16 @@ const LANGUAGES = [
 
 const MAX_CODE_TESTS = 10;
 
-function blankQuestion(type: QuestionType = 'single'): QuizQuestionInput {
+/** Question de l'éditeur : `key` stable (id de l'API ou clé locale) pour savoir laquelle est dépliée */
+type EditableQuestion = QuizQuestionInput & { key: string };
+type EditableQuiz = Omit<QuizInput, 'questions'> & { questions: EditableQuestion[] };
+
+let localKeys = 0;
+const newKey = () => `new-${++localKeys}`;
+
+function blankQuestion(type: QuestionType = 'single'): EditableQuestion {
   return {
+    key: newKey(),
     type,
     statement: '',
     points: 1,
@@ -50,7 +58,7 @@ function defaultChoices(type: QuestionType): QuizChoiceInput[] {
 }
 
 /** Copie éditable d'un quiz existant, ou quiz vide. */
-function toInput(quiz: ManagedQuiz | null | undefined, title: string): QuizInput {
+function toInput(quiz: ManagedQuiz | null | undefined, title: string): EditableQuiz {
   if (!quiz) {
     return { title, description: '', pass_score: 70, max_attempts: null, time_limit_min: null, shuffle: false, questions: [blankQuestion()] };
   }
@@ -63,6 +71,7 @@ function toInput(quiz: ManagedQuiz | null | undefined, title: string): QuizInput
     shuffle: Boolean(quiz.shuffle),
     questions: (quiz.questions ?? []).map((question) => ({
       ...question,
+      key: question.id ?? newKey(),
       explanation: question.explanation ?? '',
       starter_code: question.starter_code ?? '',
       language: question.language ?? '',
@@ -72,7 +81,26 @@ function toInput(quiz: ManagedQuiz | null | undefined, title: string): QuizInput
   };
 }
 
+/** Question telle qu'envoyée à l'API (sans la clé locale de l'éditeur) */
+function withoutKey({ key, ...question }: EditableQuestion): QuizQuestionInput {
+  void key;
+  return question;
+}
+
 const optionalNumber = (value: string) => (value.trim() === '' ? null : Math.max(1, Number(value)));
+
+const TYPE_LABEL = Object.fromEntries(QUESTION_TYPES.map((type) => [type.value, type.label])) as Record<QuestionType, string>;
+
+/** Bonne réponse d'une question, en une ligne (liste des questions repliées). */
+function answerSummary(question: QuizQuestionInput): string {
+  const correct = question.choices.filter((choice) => choice.is_correct && choice.text.trim()).map((choice) => choice.text.trim());
+  if (question.type === 'code') {
+    const language = LANGUAGES.find((item) => item.value === question.language)?.label ?? question.language;
+    return `${question.tests.length} test${question.tests.length === 1 ? '' : 's'} · ${language}`;
+  }
+  if (question.type === 'short') return correct.length ? `Accepted: ${correct.join(' / ')}` : 'No accepted answer yet';
+  return correct.length ? `Answer: ${correct.join(', ')}` : 'No correct answer selected';
+}
 
 interface QuizEditorProps {
   quiz?: ManagedQuiz | null;
@@ -89,11 +117,26 @@ interface QuizEditorProps {
  * fois (questions et choix imbriqués) ; courses-api valide et revérifie les droits.
  */
 export default function QuizEditor({ quiz, lessonId, lessonTitle, onSaved, onCancel }: QuizEditorProps) {
-  const [draft, setDraft] = useState<QuizInput>(() => toInput(quiz, lessonTitle));
+  const [draft, setDraft] = useState<EditableQuiz>(() => toInput(quiz, lessonTitle));
+  // Questions dépliées : aucune pour un quiz existant (liste lisible), la première question d'un nouveau quiz
+  const [openKeys, setOpenKeys] = useState<Set<string>>(() => (quiz ? new Set() : new Set(draft.questions.map((q) => q.key))));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const update = (patch: Partial<QuizInput>) => setDraft((current) => ({ ...current, ...patch }));
+  const setOpen = (key: string, open: boolean) =>
+    setOpenKeys((current) => {
+      const next = new Set(current);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const addQuestion = () => {
+    const question = blankQuestion();
+    setDraft((current) => ({ ...current, questions: [...current.questions, question] }));
+    setOpen(question.key, true);
+  };
+
+  const update = (patch: Partial<Omit<QuizInput, 'questions'>>) => setDraft((current) => ({ ...current, ...patch }));
   const updateQuestion = (index: number, patch: Partial<QuizQuestionInput>) =>
     setDraft((current) => ({
       ...current,
@@ -137,7 +180,8 @@ export default function QuizEditor({ quiz, lessonId, lessonTitle, onSaved, onCan
       setMessage(null);
       const payload: QuizInput = {
         ...draft,
-        questions: draft.questions.map((question, index) => ({
+        // `key` ne sert qu'à l'éditeur : retirée avant l'envoi
+        questions: draft.questions.map(withoutKey).map((question, index) => ({
           ...question,
           order: index + 1,
           choices: question.choices.map((choice, position) => ({ ...choice, order: position + 1 })),
@@ -148,7 +192,12 @@ export default function QuizEditor({ quiz, lessonId, lessonTitle, onSaved, onCan
       if (result.ok && result.quiz) {
         // Reprend les id créés par l'API : l'enregistrement suivant met à jour au lieu de recréer
         setDraft(toInput(result.quiz, lessonTitle));
+        // Questions enregistrées : affichées repliées dans la liste, chacune avec « Edit »
+        setOpenKeys(new Set());
         onSaved(result.quiz);
+      } else if (!result.ok) {
+        // Erreur (souvent « Question 2 › … ») : toutes les questions dépliées pour la corriger
+        setOpenKeys(new Set(draft.questions.map((question) => question.key)));
       }
     });
 
@@ -207,8 +256,35 @@ export default function QuizEditor({ quiz, lessonId, lessonTitle, onSaved, onCan
       </div>
 
       <ol className="flex flex-col gap-4">
-        {draft.questions.map((question, qIndex) => (
-          <li key={question.id ?? `new-${qIndex}`} className="flex flex-col gap-3 rounded-xl border border-neutral-200 p-4">
+        {draft.questions.map((question, qIndex) => !openKeys.has(question.key) ? (
+          // Question repliée : énoncé, type, points et bonne réponse ; « Edit » la déplie
+          <li key={question.key} className="flex items-start gap-3 rounded-xl border border-neutral-200 p-4">
+            <span className="text-sm font-bold text-neutral-900">Q{qIndex + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm ${question.statement.trim() ? 'text-neutral-900' : 'italic text-amber-700'}`}>
+                {question.statement.trim() || 'No question text yet'}
+              </p>
+              <p className="mt-1 text-xs text-neutral-500">
+                {TYPE_LABEL[question.type]} · {question.points} pt{question.points === 1 ? '' : 's'} · {answerSummary(question)}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(question.key, true)} aria-label={`Edit question ${qIndex + 1}`}>
+                <Pencil className="w-3.5 h-3.5" /> Edit
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm btn-icon" onClick={() => moveQuestion(qIndex, -1)} disabled={qIndex === 0} aria-label="Move up">
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm btn-icon" onClick={() => moveQuestion(qIndex, 1)} disabled={qIndex === draft.questions.length - 1} aria-label="Move down">
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm btn-icon !text-red-600" onClick={() => removeQuestion(qIndex)} aria-label={`Delete question ${qIndex + 1}`}>
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </li>
+        ) : (
+          <li key={question.key} className="flex flex-col gap-3 rounded-xl border border-[#d9d3fb] bg-[#faf9ff] p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-neutral-900">Q{qIndex + 1}</span>
               <select
@@ -229,6 +305,9 @@ export default function QuizEditor({ quiz, lessonId, lessonTitle, onSaved, onCan
                 />
               </label>
               <div className="ml-auto flex gap-1">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(question.key, false)} aria-label={`Done editing question ${qIndex + 1}`}>
+                  <Check className="w-3.5 h-3.5" /> Done
+                </button>
                 <button type="button" className="btn btn-secondary btn-sm btn-icon" onClick={() => moveQuestion(qIndex, -1)} disabled={qIndex === 0} aria-label="Move up">
                   <ArrowUp className="w-3.5 h-3.5" />
                 </button>
@@ -381,7 +460,7 @@ export default function QuizEditor({ quiz, lessonId, lessonTitle, onSaved, onCan
 
       <button
         type="button" className="btn btn-secondary btn-sm w-fit"
-        onClick={() => setDraft((current) => ({ ...current, questions: [...current.questions, blankQuestion()] }))}
+        onClick={addQuestion}
       >
         <Plus className="w-3.5 h-3.5" /> Add question
       </button>

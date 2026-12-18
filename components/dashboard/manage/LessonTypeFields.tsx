@@ -6,18 +6,20 @@ import type { CatalogLesson } from '@/actions/catalog';
 import { getLessonLabOptions, type LessonLabOption } from '@/actions/manageCourses';
 import { LIMITS } from '@/lib/courseRules';
 import { inputClass } from './CourseForm';
+import LessonQuizButton from './LessonQuizButton';
 
 /**
  * Champs du formulaire de leçon qui dépendent du type choisi dans le select `lesson_type` du même
  * formulaire (écouté via `input.form`, sans modifier le select existant) :
  * - ARTICLE / DOCUMENT : contenu texte (`content`) ;
  * - LAB : lab publié à rattacher (`lab`) ;
- * - QUIZ : rappel — le quiz s'édite depuis la liste des leçons (bouton Quiz).
+ * - QUIZ : bouton « Create quiz » / « Edit quiz » (leçon déjà enregistrée) ; une nouvelle leçon ouvre
+ *   l'éditeur de quiz dès son ajout (CurriculumEditor).
  * Un champ non affiché n'est pas envoyé : les leçons vidéo restent enregistrées comme avant.
  */
-export default function LessonTypeFields({ lesson }: { lesson?: CatalogLesson }) {
+export default function LessonTypeFields({ lesson, defaultType }: { lesson?: CatalogLesson; defaultType?: string }) {
   const anchor = useRef<HTMLInputElement>(null);
-  const [type, setType] = useState(lesson?.lesson_type ?? 'VIDEO');
+  const [type, setType] = useState(lesson?.lesson_type ?? defaultType ?? 'VIDEO');
   const [labs, setLabs] = useState<LessonLabOption[] | null>(null);
 
   useEffect(() => {
@@ -84,13 +86,22 @@ export default function LessonTypeFields({ lesson }: { lesson?: CatalogLesson })
       )}
 
       {type === 'QUIZ' && (
-        <p className="rounded-lg bg-[#ece9fd] px-3 py-2 text-xs text-[#4f3fd6]">
-          {lesson?.quiz
-            ? 'This lesson has a quiz: use “Quiz” in the lesson list to edit its questions.'
-            : lesson
-              ? 'Save the lesson, then use “Create quiz” in the lesson list to write its questions.'
-              : 'Add the lesson first, then use “Create quiz” in the lesson list to write its questions.'}
-        </p>
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-[#ece9fd] px-3 py-2 text-xs text-[#4f3fd6]">
+          {lesson && lesson.lesson_type === 'QUIZ' ? (
+            <>
+              <span className="flex-1">
+                {lesson.quiz ? 'Edit the questions and answers of this quiz.' : 'This lesson has no quiz yet: create its questions and answers.'}
+              </span>
+              <LessonQuizButton lesson={lesson} />
+            </>
+          ) : (
+            <span>
+              {lesson
+                ? 'Save the lesson: the quiz editor then opens so you can create the quiz questions.'
+                : 'Add the lesson: the quiz editor then opens so you can create the quiz questions.'}
+            </span>
+          )}
+        </div>
       )}
     </>
   );
