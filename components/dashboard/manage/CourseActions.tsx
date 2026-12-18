@@ -30,12 +30,16 @@ export default function CourseActions({ slug, title, status, isAdmin, hideEdit, 
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const run = (action: () => Promise<{ ok: boolean; message: string }>, after?: () => void) =>
+  const run = (action: () => Promise<{ ok: boolean; message: string }>, redirectTo?: string) =>
     startTransition(async () => {
       const result = await action();
       setMessage({ ok: result.ok, text: result.message });
       if (result.ok) {
-        after?.();
+        // Cours supprimé depuis son éditeur : on quitte la page, sans la recharger (elle n'existe plus)
+        if (redirectTo) {
+          router.push(redirectTo);
+          return;
+        }
         // `?created=1` (bandeau « course created ») n'a plus lieu d'être après un changement de statut
         const url = new URL(window.location.href);
         if (url.searchParams.has('created')) {
@@ -50,7 +54,7 @@ export default function CourseActions({ slug, title, status, isAdmin, hideEdit, 
   const changeStatus = (next: CourseStatus) => run(() => setCourseStatusAction(slug, next));
   const remove = () => {
     if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
-    run(() => deleteCourseAction(slug), () => redirectAfterDelete && router.push(redirectAfterDelete));
+    run(() => deleteCourseAction(slug), redirectAfterDelete);
   };
 
   return (
