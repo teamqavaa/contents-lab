@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { CheckCircle2, Eye, Loader2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, Loader2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
 
 import { deleteCourseAction, setCourseStatusAction, type CourseStatus } from '@/actions/manageCourses';
 
@@ -30,20 +30,31 @@ export default function CourseActions({ slug, title, status, isAdmin, hideEdit, 
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const run = (action: () => Promise<{ ok: boolean; message: string }>, after?: () => void) =>
+  const run = (action: () => Promise<{ ok: boolean; message: string }>, redirectTo?: string) =>
     startTransition(async () => {
       const result = await action();
       setMessage({ ok: result.ok, text: result.message });
       if (result.ok) {
-        after?.();
-        router.refresh();
+        // Cours supprimé depuis son éditeur : on quitte la page, sans la recharger (elle n'existe plus)
+        if (redirectTo) {
+          router.push(redirectTo);
+          return;
+        }
+        // `?created=1` (bandeau « course created ») n'a plus lieu d'être après un changement de statut
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('created')) {
+          url.searchParams.delete('created');
+          router.replace(`${url.pathname}${url.search}`);
+        } else {
+          router.refresh();
+        }
       }
     });
 
   const changeStatus = (next: CourseStatus) => run(() => setCourseStatusAction(slug, next));
   const remove = () => {
     if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
-    run(() => deleteCourseAction(slug), () => redirectAfterDelete && router.push(redirectAfterDelete));
+    run(() => deleteCourseAction(slug), redirectAfterDelete);
   };
 
   return (
@@ -94,11 +105,16 @@ export default function CourseActions({ slug, title, status, isAdmin, hideEdit, 
           {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete
         </button>
       </div>
-      {message && (
-        <p role="status" className={`text-xs ${message.ok ? 'text-emerald-700' : 'text-red-600'}`}>
-          {message.text}
+      {message && (message.ok ? (
+        <p role="status" className="flex items-center gap-1.5 text-sm text-emerald-700">
+          <CheckCircle2 className="w-4 h-4" /> {message.text}
         </p>
-      )}
+      ) : (
+        // Refus (publication d'un cours sans module ou leçon…) : bien visible, le message de l'API nomme la cause
+        <p role="alert" className="flex max-w-md items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 w-4 h-4 shrink-0" /> {message.text}
+        </p>
+      ))}
     </div>
   );
 }

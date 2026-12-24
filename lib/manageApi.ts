@@ -49,6 +49,9 @@ function fieldLabel(field: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** Au-delà, l'appel est abandonné (envoi d'un fichier de 10 MB compris). */
+const API_TIMEOUT_MS = 30_000;
+
 export async function apiCall(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; data: unknown }> {
   const access = await token();
   if (!access) return { ok: false, status: 401, data: { detail: 'Your session has expired, please sign in again.' } };
@@ -57,11 +60,20 @@ export async function apiCall(path: string, init: RequestInit = {}): Promise<{ o
   if (init.body && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json';
 
   try {
-    const res = await fetch(`${COURSES_API_URL}${path}`, { ...init, headers, cache: 'no-store' });
+    // Délai maximal : une API qui ne répond plus renvoie une erreur lisible au lieu de bloquer le formulaire
+    const res = await fetch(`${COURSES_API_URL}${path}`, {
+      ...init,
+      headers,
+      cache: 'no-store',
+      signal: init.signal ?? AbortSignal.timeout(API_TIMEOUT_MS),
+    });
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data };
   } catch (error) {
     console.error(`courses-api ${path} injoignable :`, error);
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return { ok: false, status: 504, data: { detail: 'The courses service took too long to respond, please try again.' } };
+    }
     return { ok: false, status: 503, data: { detail: 'The courses service is unreachable.' } };
   }
 }

@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const manage = vi.hoisted(() => ({ getLessonLabOptions: vi.fn() }))
 vi.mock("@/actions/manageCourses", () => manage)
+vi.mock("@/actions/manageQuizzes", () => ({ getManagedQuiz: vi.fn(), saveQuizAction: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
 import type { CatalogLesson } from "@/actions/catalog"
 import LessonTypeFields from "./LessonTypeFields"
@@ -21,6 +23,9 @@ function renderForm(lesson?: CatalogLesson) {
   )
   return screen.getByRole("form", { name: "lesson" }) as HTMLFormElement
 }
+
+// Fenêtre du quiz rendue dans document.body (portail) : démonter React avant que vitest-setup vide la page
+afterEach(cleanup)
 
 const changeType = (value: string) =>
   fireEvent.change(screen.getByLabelText("Lesson type"), { target: { value } })
@@ -59,9 +64,19 @@ describe("LessonTypeFields", () => {
     expect(manage.getLessonLabOptions).toHaveBeenCalledTimes(1)
   })
 
-  it("explains where to edit the quiz", () => {
+  it("tells a new quiz lesson that the quiz editor opens once it is added", () => {
     renderForm()
     changeType("QUIZ")
-    expect(screen.getByText(/create quiz/i)).toBeInTheDocument()
+    expect(screen.getByText(/the quiz editor then opens/i)).toBeInTheDocument()
+  })
+
+  it("shows the Create quiz button inside a saved quiz lesson", () => {
+    renderForm({
+      id: "l-quiz", title: "Checkpoint", slug: "checkpoint", description: "", lesson_type: "QUIZ", duration_in_minutes: 5,
+      order: 1, is_preview: false, is_published: true, video: null, quiz: null,
+    })
+    fireEvent.click(screen.getByRole("button", { name: /create quiz/i }))
+    expect(screen.getByRole("dialog", { name: "Quiz of Checkpoint" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Question 1 statement")).toBeInTheDocument()
   })
 })

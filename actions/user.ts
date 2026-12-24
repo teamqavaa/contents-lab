@@ -1,6 +1,7 @@
 'use server';
 
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 import { SSO_API_URL } from '@/lib/sso';
 
@@ -26,7 +27,14 @@ export async function getConnectedUser(): Promise<ConnectedUser | null> {
   if (!accessToken) {
     return null;
   }
+  return fetchConnectedUser(accessToken);
+}
 
+/**
+ * Profil SSO mis en cache le temps d'une requête (React `cache`) : le layout du dashboard et la page
+ * l'appellent tous les deux, un seul appel au SSO suffit. Délai maximal de 10 s : un SSO lent ne bloque pas la page.
+ */
+const fetchConnectedUser = cache(async (accessToken: string): Promise<ConnectedUser | null> => {
   try {
     const response = await fetch(`${SSO_API_URL}/api/users/me/`, {
       method: 'GET',
@@ -35,6 +43,7 @@ export async function getConnectedUser(): Promise<ConnectedUser | null> {
         'Authorization': `Bearer ${accessToken}`,
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -47,7 +56,7 @@ export async function getConnectedUser(): Promise<ConnectedUser | null> {
     console.error('Erreur lors de la récupération du profil SSO :', error);
     return null;
   }
-}
+});
 
 /**
  * Renvoie l'email de vérification de l'adresse du compte

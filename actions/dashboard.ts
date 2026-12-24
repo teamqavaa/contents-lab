@@ -18,6 +18,8 @@ export interface EnrollmentCourse {
   average_rating: number;
   user_email: string;
   category: { name: string; slug: string };
+  /** false : cours suspendu (incomplet ou repassé en brouillon) ; absent sur une ancienne API */
+  is_available?: boolean;
 }
 
 export interface Enrollment {

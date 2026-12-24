@@ -1,6 +1,6 @@
 'use client';
 
-// Champ texte avec longueur maximale (même limite que courses-api) et compteur « 12 / 120 ».
+// Champ texte avec longueur maximale (même limite que courses-api) et compteur « 12 / 120 characters ».
 import { useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 type Common = { maxLength: number; defaultValue?: string | null; counterId?: string };
@@ -9,7 +9,7 @@ function Counter({ length, max, id }: { length: number; max: number; id?: string
   const near = length >= max * 0.9;
   return (
     <span id={id} aria-live="polite" className={`self-end text-xs font-normal ${near ? 'text-amber-700' : 'text-neutral-400'}`}>
-      {length.toLocaleString('en-US')} / {max.toLocaleString('en-US')}
+      {length.toLocaleString('en-US')} / {max.toLocaleString('en-US')} characters
     </span>
   );
 }

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 const manage = vi.hoisted(() => ({
@@ -36,6 +36,9 @@ const modules: CatalogModule[] = [
   },
 ]
 
+// Fenêtres (aperçu, quiz) rendues dans document.body : démonter React avant que vitest-setup vide la page
+afterEach(cleanup)
+
 beforeEach(() => {
   Object.values(manage).forEach((mock) => mock.mockReset())
   manage.saveLessonAction.mockResolvedValue({ ok: true, message: "Lesson updated." })
@@ -58,10 +61,37 @@ describe("CurriculumEditor lesson kinds", () => {
 
   it("offers the Lab type and the quiz button for quiz lessons", () => {
     render(<CurriculumEditor courseId="c1" modules={modules} />)
-    expect(screen.getByRole("button", { name: /create quiz/i })).toBeInTheDocument()
-    expect(screen.getByText("no quiz")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Create quiz" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: 'Create quiz after lesson "Intro"' })).toBeInTheDocument()
+    expect(screen.queryByText("no quiz")).toBeNull()
     fireEvent.click(screen.getAllByRole("button", { name: /edit lesson/i })[0])
     expect(screen.getByRole("option", { name: "Lab" })).toBeInTheDocument()
+    // Une leçon vidéo ne propose pas le type Quiz (le quiz se crée avec « Create quiz »)
+    expect(screen.queryByRole("option", { name: "Quiz" })).toBeNull()
+  })
+
+  it("keeps the Quiz type when editing an existing quiz lesson", () => {
+    render(<CurriculumEditor courseId="c1" modules={modules} />)
+    fireEvent.click(screen.getAllByRole("button", { name: /edit lesson/i })[1])
+    expect(screen.getByLabelText("Lesson type")).toHaveValue("QUIZ")
+  })
+
+  it("creates a quiz placed right after its lesson and opens the quiz editor", async () => {
+    manage.saveLessonAction.mockResolvedValue({ ok: true, message: "Lesson added.", lessonId: "l-new" })
+    manage.reorderLessonsAction.mockResolvedValue({ ok: true, message: "Lesson order saved." })
+    render(<CurriculumEditor courseId="c1" modules={modules} />)
+    fireEvent.click(screen.getByRole("button", { name: 'Create quiz after lesson "Intro"' }))
+
+    await waitFor(() => expect(manage.reorderLessonsAction).toHaveBeenCalledWith("m1", ["l-video", "l-new", "l-quiz"]))
+    expect(manage.saveLessonAction.mock.calls[0][0]).toMatchObject({ module: "m1", lesson_type: "QUIZ", title: "Quiz: Intro" })
+    expect(await screen.findByRole("dialog", { name: "Quiz of Quiz: Intro" })).toBeInTheDocument()
+    expect(screen.getByText('Quiz added after "Intro". Write its questions now.')).toBeInTheDocument()
+  })
+
+  it("creates quizzes only from a lesson, with no module-level Add quiz button", () => {
+    render(<CurriculumEditor courseId="c1" modules={modules} />)
+    expect(screen.queryByRole("button", { name: /^add quiz$/i })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: 'Create quiz after lesson "Intro"' })).toBeInTheDocument()
   })
 })
 

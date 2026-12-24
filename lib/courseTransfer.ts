@@ -439,6 +439,27 @@ export async function importWorkbook(parsed: ParsedWorkbook): Promise<ImportRepo
   // ---- 1. Cours -----------------------------------------------------------
   const managed = await getList<ManagedCourse>('/api/courses/manage/');
   const slugs = new Set(managed.map((course) => course.slug));
+  // Un cours ne peut être publié qu'avec des modules et des leçons (courses-api) : une ligne « published »
+  // est d'abord enregistrée sans changer de statut, puis publiée une fois les tables liées importées.
+  const statusBySlug = new Map(managed.map((course) => [course.slug, course.status]));
+  const wantsPublishing = (v: Row) =>
+    Boolean(parsed.courses?.columns.has('status')) && (v.status ?? '').trim().toLowerCase() === 'published'
+    && statusBySlug.get(v.slug) !== 'published';
+  const toPublish: { slug: string; line: number; label: string }[] = [];
+  const publishDeferred = async () => {
+    for (const course of toPublish) {
+      const response = await apiCall(`/api/courses/${encodeURIComponent(course.slug)}/status/`, {
+        method: 'POST',
+        body: JSON.stringify({ status: 'published' }),
+      });
+      if (!response.ok) {
+        report.failures.push({
+          table: 'courses', line: course.line, label: course.label,
+          message: `Saved, but not published: ${readErrors(response.data).message}`,
+        });
+      }
+    }
+  };
   const resolveCategory = await categoryResolver();
   const resolveTags = await tagResolver();
 
@@ -452,6 +473,7 @@ export async function importWorkbook(parsed: ParsedWorkbook): Promise<ImportRepo
       const b = bodyBuilder(columns, v);
       b.text('title', 'subtitle', 'description', 'prerequisites', 'target_audience');
       b.lower('level', 'language', 'status');
+      if (wantsPublishing(v)) delete b.body.status;
       b.nullable('thumbnail', 'promo_video_url');
       // Excel en français écrit « 19,99 »
       for (const field of ['price', 'discount_price']) if (columns.has(field)) b.body[field] = (v[field] ?? '').replace(',', '.');
@@ -471,13 +493,20 @@ export async function importWorkbook(parsed: ParsedWorkbook): Promise<ImportRepo
       }
       return b.body;
     },
-    after: (_, saved) => {
+    after: (v, saved) => {
       if (saved.slug) slugs.add(saved.slug);
+      if (saved.slug && wantsPublishing(v)) {
+        const line = parsed.courses?.rows.find((row) => row.values === v)?.line ?? 0;
+        toPublish.push({ slug: saved.slug, line, label: v.title || saved.slug });
+      }
     },
   });
 
   const hasChildren = TABLE_KEYS.some((table) => table !== 'courses' && parsed[table]?.rows.length);
-  if (!hasChildren) return report;
+  if (!hasChildren) {
+    await publishDeferred();
+    return report;
+  }
 
   // ---- 2. Tables liées : nouvelle photo (les cours créés à l'étape 1 ont maintenant un id) ----
   const { courseIdBySlug, byCourse, existing } = buildIndexes(await loadSnapshot());
@@ -638,6 +667,7 @@ export async function importWorkbook(parsed: ParsedWorkbook): Promise<ImportRepo
     },
   });
 
+  await publishDeferred();
   report.failures.sort((a, b) => TABLE_KEYS.indexOf(a.table) - TABLE_KEYS.indexOf(b.table) || a.line - b.line);
   return report;
 }
