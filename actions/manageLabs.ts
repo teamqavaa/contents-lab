@@ -12,6 +12,15 @@ import { apiCall, readErrors } from '@/lib/manageApi';
 
 export type LabStatus = 'draft' | 'review' | 'published';
 
+/** Vérification de « Run tests » ; `code` est exécuté après le code de l'apprenant. */
+export interface LabCheck {
+  name: string;
+  code?: string;
+  stdin?: string;
+  expected: string;
+  hint?: string;
+}
+
 export interface ManagedLabStep {
   id: string;
   order: number;
@@ -19,6 +28,7 @@ export interface ManagedLabStep {
   content: string;
   hint: string | null;
   starter_code: string;
+  checks?: LabCheck[] | null;
 }
 
 export interface ManagedLab {
@@ -53,6 +63,7 @@ export interface LabStepInput {
   content: string;
   hint: string;
   starter_code: string;
+  checks: LabCheck[];
 }
 
 export interface LabInput {
@@ -136,6 +147,7 @@ export async function saveLabAction(input: LabInput): Promise<LabActionResult> {
       content: step.content.trim(),
       hint: step.hint.trim() || null,
       starter_code: step.starter_code,
+      checks: step.checks,
     })),
   };
 

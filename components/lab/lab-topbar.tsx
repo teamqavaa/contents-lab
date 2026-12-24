@@ -43,6 +43,8 @@ export type LabTopBarProps = {
   onRestartOpenChange: (open: boolean) => void
   onComplete: () => void
   onRestart: () => void
+  isRestarting: boolean
+  restartError: string | null
 }
 
 // The light chrome above the dark workspace. It inherits the app's default
@@ -58,6 +60,8 @@ export function LabTopBar({
   onRestartOpenChange,
   onComplete,
   onRestart,
+  isRestarting,
+  restartError,
 }: LabTopBarProps) {
   return (
     <div className="lab-topbar shrink-0 bg-background">
@@ -117,12 +121,15 @@ export function LabTopBar({
                     the editor to its starter code. This cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+                {restartError && (
+                  <p role="alert" className="text-sm text-destructive">{restartError}</p>
+                )}
                 <AlertDialogFooter>
                   <AlertDialogClose
                     render={<Button variant="outline">Cancel</Button>}
                   />
-                  <Button variant="destructive" onClick={onRestart}>
-                    Restart lab
+                  <Button variant="destructive" onClick={onRestart} disabled={isRestarting}>
+                    {isRestarting ? "Restarting..." : "Restart lab"}
                   </Button>
                 </AlertDialogFooter>
               </AlertDialogContent>

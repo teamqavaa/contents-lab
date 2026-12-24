@@ -1,6 +1,6 @@
 "use client"
 
-import { FileCode, Play } from "lucide-react"
+import { FileCode, ListChecks, Play } from "lucide-react"
 
 import { Button } from "@/components/lab/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/lab/ui/tabs"
@@ -17,6 +17,9 @@ export type LabCodeProps = {
   isRunning: boolean
   onChange: (value: string) => void
   onRun: () => void
+  /** Nombre de vérifications de l'étape ; 0 : « Run tests » désactivé. */
+  checksCount: number
+  onRunTests: () => void
   className?: string
 }
 
@@ -28,6 +31,8 @@ export function LabCode({
   isRunning,
   onChange,
   onRun,
+  checksCount,
+  onRunTests,
   className,
 }: LabCodeProps) {
   return (
@@ -58,10 +63,17 @@ export function LabCode({
             {saveStatus === "failed" && (
               <span className="text-xs text-destructive">Save failed</span>
             )}
-            <Button size="sm" onClick={onRun} disabled={isRunning}>
+            <Button size="sm" variant="outline" onClick={onRun} disabled={isRunning}>
               <Play />
-              {isRunning ? "Running..." : "Run"}
+              {isRunning ? "Running..." : "Run code"}
             </Button>
+            {/* Le title est sur le conteneur : un bouton désactivé n'affiche pas d'infobulle */}
+            <span title={checksCount === 0 ? "This step has no tests." : undefined}>
+              <Button size="sm" onClick={onRunTests} disabled={isRunning || checksCount === 0}>
+                <ListChecks />
+                Run tests
+              </Button>
+            </span>
           </div>
         </div>
         <TabsContent
