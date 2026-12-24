@@ -24,6 +24,7 @@ import {
   executeLab,
   getLabSession,
   resetLabSession,
+  runLabChecks,
   saveLabSession,
   sendLabHeartbeat,
   uncompleteLab,
@@ -75,6 +76,12 @@ export default function LabWorkspace({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
   const [sessionCompleted, setSessionCompleted] = useState(false)
   const [restartOpen, setRestartOpen] = useState(false)
+  const [isRestarting, setIsRestarting] = useState(false)
+  const [restartError, setRestartError] = useState<string | null>(null)
+  // Mobile : l'onglet Output s'ouvre à chaque exécution, sinon le résultat reste caché
+  const [mobileTab, setMobileTab] = useState("editor")
+  // Exécution en cours ; une réponse arrivée après un redémarrage est ignorée
+  const runIdRef = useRef(0)
   const [isRunning, setIsRunning] = useState(false)
   const [runOutput, setRunOutput] = useState<RunOutput>({
     text: "Run your code to see logs appear here.",
@@ -307,7 +314,9 @@ export default function LabWorkspace({
       setRunOutput({ text: "Write some code before running it.", status: "error" })
       return
     }
+    const runId = ++runIdRef.current
     setIsRunning(true)
+    setMobileTab("output")
     setRunOutput({ text: "Running...", status: "running" })
 
     const result = await executeLab({
@@ -316,6 +325,7 @@ export default function LabWorkspace({
       filename: config.filename,
       code,
     })
+    if (runId !== runIdRef.current) return
 
     if (result.ok) {
       let out = ""
@@ -334,6 +344,26 @@ export default function LabWorkspace({
     setIsRunning(false)
   }
 
+  const handleRunTests = async () => {
+    if (!code.trim()) {
+      setRunOutput({ text: "Write some code before running the tests.", status: "error" })
+      return
+    }
+    const runId = ++runIdRef.current
+    setIsRunning(true)
+    setMobileTab("output")
+    setRunOutput({ text: "Running tests...", status: "running" })
+    const result = await runLabChecks(lab.id, activeStepId, code)
+    if (runId !== runIdRef.current) return
+    if (result.ok) {
+      const { passed, total, results } = result
+      setRunOutput({ text: "", status: passed === total ? "success" : "error", checks: { passed, total, results } })
+    } else {
+      setRunOutput({ text: translateRunError(result), status: "error" })
+    }
+    setIsRunning(false)
+  }
+
   const handleComplete = async () => {
     const result = await completeLab(lab.id)
     if (result.ok) {
@@ -346,8 +376,25 @@ export default function LabWorkspace({
   }
 
   const handleRestart = async () => {
-    // Wipe every piece of per-attempt state so the lab looks brand new. The
-    // API call runs after so a reload keeps the cleared state.
+    // Sauvegarde en attente annulée : elle réécrirait l'ancien code après la remise à zéro
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current)
+      saveTimeoutRef.current = null
+    }
+    // L'API d'abord : si elle échoue, rien n'est effacé et la fenêtre affiche l'erreur
+    setIsRestarting(true)
+    setRestartError(null)
+    const result = await resetLabSession(lab.id)
+    setIsRestarting(false)
+    if (!result.ok) {
+      setRestartError(`The lab could not be restarted. ${result.message}`)
+      return
+    }
+
+    // Wipe every piece of per-attempt state so the lab looks brand new.
+    runIdRef.current++
+    setIsRunning(false)
+    doneCountRef.current = 0
     setSessionCompleted(false)
     setCodeByStep(
       Object.fromEntries(lab.steps.map((step) => [step.id, step.starterCode ?? ""]))
@@ -371,8 +418,6 @@ export default function LabWorkspace({
         // Ignore; storage errors do not block a restart.
       }
     }
-
-    await resetLabSession(lab.id)
   }
 
   const toggleHint = (stepId: string) => {
@@ -419,6 +464,7 @@ export default function LabWorkspace({
   }
 
   const currentStepNumber = getCurrentStepNumber(lab.steps, activeStepId)
+  const activeStep = lab.steps.find((step) => step.id === activeStepId)
   const progress = computeProgress(lab.steps, stepStatus)
 
   // A lab without objectives cannot render a step list; show a clear message
@@ -461,6 +507,8 @@ export default function LabWorkspace({
       isRunning={isRunning}
       onChange={handleCodeChange}
       onRun={handleRun}
+      checksCount={activeStep?.checksCount ?? 0}
+      onRunTests={handleRunTests}
     />
   )
 
@@ -491,7 +539,7 @@ export default function LabWorkspace({
   )
 
   const mobileLayout = (
-    <Tabs defaultValue="editor" className="flex h-full flex-col gap-2">
+    <Tabs value={mobileTab} onValueChange={setMobileTab} className="flex h-full flex-col gap-2">
       <TabsList className="w-full">
         <TabsTrigger value="steps">
           <ListChecks />
@@ -531,9 +579,14 @@ export default function LabWorkspace({
         currentStep={currentStepNumber}
         totalSteps={lab.steps.length}
         restartOpen={restartOpen}
-        onRestartOpenChange={setRestartOpen}
+        onRestartOpenChange={(open) => {
+          setRestartOpen(open)
+          setRestartError(null)
+        }}
         onComplete={handleComplete}
         onRestart={handleRestart}
+        isRestarting={isRestarting}
+        restartError={restartError}
       />
 
       <main className="lab-theme min-h-0 flex-1 bg-background p-3 pt-0 lg:p-4 lg:pt-0">

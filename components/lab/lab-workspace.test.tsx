@@ -13,6 +13,7 @@ const {
   completeLab,
   uncompleteLab,
   resetLabSession,
+  runLabChecks,
 } = vi.hoisted(() => ({
   saveLabSession: vi.fn(),
   executeLab: vi.fn(),
@@ -21,6 +22,7 @@ const {
   completeLab: vi.fn(),
   uncompleteLab: vi.fn(),
   resetLabSession: vi.fn(),
+  runLabChecks: vi.fn(),
 }))
 
 vi.mock("@/actions/lab-sessions", () => ({
@@ -31,6 +33,7 @@ vi.mock("@/actions/lab-sessions", () => ({
   completeLab,
   uncompleteLab,
   resetLabSession,
+  runLabChecks,
 }))
 
 vi.mock("@/components/lab/code-editor", () => ({
@@ -326,5 +329,85 @@ describe("LabWorkspace restore", () => {
     await renderWorkspace()
 
     expect((screen.getByLabelText("editor") as HTMLTextAreaElement).value).toBe("print('newer local')")
+  })
+})
+
+describe("LabWorkspace tests and restart", () => {
+  const lab = { ...testLabs[0], steps: testLabs[0].steps.map((step) => ({ ...step, checksCount: 2 })) }
+  const editor = () => screen.getByLabelText("editor") as HTMLTextAreaElement
+
+  async function renderLab(value = lab) {
+    await act(async () => {
+      render(<LabWorkspace lab={value} />)
+    })
+  }
+
+  async function restart(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: /Restart lab/ }))
+    const dialog = await screen.findByRole("alertdialog")
+    await user.click(within(dialog).getByRole("button", { name: "Restart lab" }))
+    return dialog
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    runLabChecks.mockReset()
+  })
+
+  it("shows X of Y checks passed with the hint of the failed check", async () => {
+    runLabChecks.mockResolvedValue({
+      ok: true,
+      passed: 1,
+      total: 2,
+      results: [
+        { name: "Prints the list", passed: true, expected: "1", actual: "1", error: "", hint: "" },
+        { name: "Adds an item", passed: false, expected: "[1, 2]", actual: "[1]", error: "", hint: "Use append." },
+      ],
+    })
+    const user = userEvent.setup()
+    await renderLab()
+    await user.click(screen.getByRole("button", { name: "Run tests" }))
+
+    expect(await screen.findByText("1 of 2 checks passed")).toBeInTheDocument()
+    expect(screen.getByText("Use append.")).toBeInTheDocument()
+    expect(screen.getByText("[1, 2]")).toBeInTheDocument()
+    expect(runLabChecks).toHaveBeenCalledWith(lab.id, lab.steps[0].id, lab.steps[0].starterCode)
+  })
+
+  it("tells when the execution service is down instead of failing the checks", async () => {
+    runLabChecks.mockResolvedValue({ ok: false, kind: "piston_unreachable", message: "down" })
+    const user = userEvent.setup()
+    await renderLab()
+    await user.click(screen.getByRole("button", { name: "Run tests" }))
+    expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument()
+    expect(screen.queryByText(/checks passed/)).not.toBeInTheDocument()
+  })
+
+  it("disables Run tests on a step without tests", async () => {
+    await renderLab(testLabs[0] as typeof lab)
+    expect(screen.getByRole("button", { name: "Run tests" })).toBeDisabled()
+  })
+
+  it("drops the pending save on restart so the old code is not written back", async () => {
+    const user = userEvent.setup()
+    await renderLab()
+    saveLabSession.mockClear()
+    fireEvent.change(editor(), { target: { value: "print(123)" } })
+    await restart(user)
+    await waitFor(() => expect(editor().value).toBe(lab.steps[0].starterCode))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SAVE_DEBOUNCE_MS + 200))
+    })
+    expect(saveLabSession).not.toHaveBeenCalled()
+  })
+
+  it("keeps the work and shows the error when the restart fails", async () => {
+    resetLabSession.mockResolvedValue({ ok: false, message: "Your session has expired." })
+    const user = userEvent.setup()
+    await renderLab()
+    fireEvent.change(editor(), { target: { value: "print(123)" } })
+    const dialog = await restart(user)
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("could not be restarted")
+    expect(editor().value).toBe("print(123)")
   })
 })

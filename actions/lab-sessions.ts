@@ -13,6 +13,7 @@ type ApiObjective = {
   content: string
   hint: string | null
   starter_code: string | null
+  checks_count?: number
 }
 
 type ApiLab = {
@@ -45,7 +46,9 @@ function toLab(apiLab: ApiLab): Lab {
       title: objective.title,
       content: objective.content,
       hint: objective.hint,
-      starterCode: objective.starter_code || null,
+      // Étape sans code de départ : celui du lab (annoncé ainsi à l'auteur dans LabForm)
+      starterCode: objective.starter_code || apiLab.starter_code || null,
+      checksCount: objective.checks_count ?? 0,
     }))
   if (steps.length === 0) {
     steps.push({
@@ -299,6 +302,40 @@ export type ExecuteLabResult =
   | { ok: false; kind: "network"; message: string }
   | { ok: false; kind: "unauthorized"; message: string }
   | { ok: false; kind: "unexpected"; message: string }
+
+export type CheckResult = {
+  name: string
+  passed: boolean
+  expected: string
+  actual: string
+  error: string
+  hint: string
+}
+
+export type RunChecksResult =
+  | { ok: true; passed: number; total: number; results: CheckResult[] }
+  | Extract<ExecuteLabResult, { ok: false }>
+
+/** « Run tests » : vérifications d'une étape, exécutées par courses-api. */
+export async function runLabChecks(labId: string, stepId: string, code: string): Promise<RunChecksResult> {
+  try {
+    const res = await authedFetch(`/api/sessions/${labId}/check/`, {
+      method: "POST",
+      body: JSON.stringify({ objective_id: stepId, code }),
+    })
+    if (!res || res.status === 401) return { ok: false, kind: "unauthorized", message: UNAUTHORIZED_MESSAGE }
+    const data = await res.json().catch(() => ({}))
+    if (res.ok && Array.isArray(data.results)) {
+      return { ok: true, passed: data.passed, total: data.total, results: data.results }
+    }
+    const message = data.error || data.detail || `The tests could not run (status ${res.status}).`
+    if (res.status === 429) return { ok: false, kind: "rate_limited", message }
+    if (res.status === 502) return { ok: false, kind: "piston_unreachable", message }
+    return { ok: false, kind: "unexpected", message }
+  } catch (err) {
+    return { ok: false, kind: "network", message: err instanceof Error ? err.message : "Network request failed" }
+  }
+}
 
 export async function executeLab(params: ExecuteLabParams): Promise<ExecuteLabResult> {
   let res: Response | null

@@ -7,6 +7,8 @@ export type LabStep = {
   content: string
   hint: string | null
   starterCode: string | null
+  /** Nombre de vérifications de « Run tests » (0 ou absent : aucune). */
+  checksCount?: number
 }
 
 export type Lab = {

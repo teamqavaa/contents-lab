@@ -10,6 +10,7 @@ import {
   type ManagedLab,
   type SkillOption,
 } from '@/actions/manageLabs';
+import LabChecksEditor from '@/components/dashboard/manage/LabChecksEditor';
 import { inputClass } from '@/components/dashboard/manage/CourseForm';
 
 interface LabFormProps {
@@ -60,6 +61,7 @@ export default function LabForm({ lab, skills, isAdmin }: LabFormProps) {
         content: objective.content,
         hint: objective.hint ?? '',
         starter_code: objective.starter_code ?? '',
+        checks: objective.checks ?? [],
       })),
   );
 
@@ -77,7 +79,7 @@ export default function LabForm({ lab, skills, isAdmin }: LabFormProps) {
       return next;
     });
   const addStep = () =>
-    setSteps((current) => [...current, { key: newKey(), title: '', content: '', hint: '', starter_code: '' }]);
+    setSteps((current) => [...current, { key: newKey(), title: '', content: '', hint: '', starter_code: '', checks: [] }]);
   const toggleSkill = (id: string) =>
     setSkillIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
 
@@ -94,8 +96,8 @@ export default function LabForm({ lab, skills, isAdmin }: LabFormProps) {
         status: !isAdmin && lab?.status === 'published' ? '' : status,
         starter_code: starterCode,
         skills: skillIds,
-        objectives: steps.map(({ id, title: stepTitle, content, hint, starter_code: code }) => ({
-          id, title: stepTitle, content, hint, starter_code: code,
+        objectives: steps.map(({ id, title: stepTitle, content, hint, starter_code: code, checks }) => ({
+          id, title: stepTitle, content, hint, starter_code: code, checks,
         })),
       });
       // En cas de création réussie, l'action redirige vers l'éditeur
@@ -251,6 +253,11 @@ export default function LabForm({ lab, skills, isAdmin }: LabFormProps) {
                     />
                   </Field>
                 </div>
+                <LabChecksEditor
+                  idPrefix={step.key}
+                  checks={step.checks}
+                  onChange={(checks) => updateStep(step.key, { checks })}
+                />
               </li>
             ))}
           </ol>
